@@ -448,3 +448,18 @@ def test_trace_viewer_redacts_local_file_paths():
     assert redact_local_paths(obs) == '"observation": "URL: file://$REPO/.cache/miniwob/x.html"'
     assert redact_local_paths(kiosk) == "file://$REPO/sites/kiosk/index.html"
     assert redact_local_paths("https://en.wikipedia.org/wiki/X") == "https://en.wikipedia.org/wiki/X"
+
+
+def test_code_version_ignores_commits_outside_src_and_sites(monkeypatch):
+    from pfadfinder import eval as eval_mod
+
+    calls = []
+
+    def fake_git(*args):
+        calls.append(args)
+        return "tree-hash\n" if args[0] == "rev-parse" else ""
+
+    monkeypatch.setattr(eval_mod, "_git", fake_git)
+    eval_mod.code_version()
+    assert ("rev-parse", "HEAD:src", "HEAD:sites") in calls
+    assert ("rev-parse", "HEAD") not in calls

@@ -53,7 +53,8 @@ def llm_options(agent: Any) -> dict:
 def code_version(opts: dict | None = None) -> str:
     """Short hash over everything that changes agent behaviour but is not a CLI flag.
 
-    Git HEAD plus the uncommitted diff of src/ and sites/ (so edits between commits count),
+    The committed trees of src/ and sites/ (not HEAD: a docs-only commit must not force a rerun)
+    plus their uncommitted diff (so edits between commits count),
     the three prompts, the frozen kiosk tasks, observation limits and LLM options.
     """
     import inspect
@@ -63,7 +64,7 @@ def code_version(opts: dict | None = None) -> str:
 
     sig = inspect.signature(observe).parameters
     parts = [
-        _git("rev-parse", "HEAD").strip(),
+        _git("rev-parse", "HEAD:src", "HEAD:sites").strip(),
         _git("diff", "HEAD", "--", "src", "sites"),
         agent_mod.SYSTEM_PROMPT,
         agent_mod.PLANNER_SYSTEM,
