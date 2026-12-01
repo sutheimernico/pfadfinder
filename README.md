@@ -6,6 +6,10 @@ the goal is met. The model is a local Ollama model (Qwen3.5-4B). It runs with no
 and no cloud. Every number below comes from a re-runnable offline eval with confidence intervals
 and a failure taxonomy.
 
+**See it without installing anything:** [sutheimernico.github.io/pfadfinder](https://sutheimernico.github.io/pfadfinder/)
+has every eval run as a clickable trace viewer (each episode, step by step) and the
+[test shop](https://sutheimernico.github.io/pfadfinder/sites/kiosk/index.html) the agent is graded on.
+
 ## Results (qwen3.5:4b on a laptop CPU)
 
 | Suite | v1 (night of 2026-12-01) | **v1.1 (current code)** |
@@ -14,11 +18,12 @@ and a failure taxonomy.
 | MiniWoB++ `miniwob-core`, seed 2 (instances never seen in development) | 18 / 24 = 75 % [55–88 %] | 21 / 24 = 88 % [69–96 %] |
 | invalid actions, share of all steps (seeds 0, 1 / seed 2) | 35 % / 35 % | **7 % / 16 %** |
 | `kiosk`, our multi-step shop, 8 tasks (v1.1: post hoc, see below) | 0 / 8 = 0 % [0–32 %] | 3 / 8 = 38 % [14–69 %] |
-| seconds per episode / per step (seeds 0, 1) | 56.7 / 16.7 | 47.1 / 18.2 |
+| seconds per episode / per step (seeds 0, 1) | 56.7 / 16.7 | 48.8 / 18.9 |
 
-Success rates with a Wilson 95 % CI. Median steps per MiniWoB episode: 2 in both versions. The
-v1.1 rows on seeds 0–1 ran twice: `code_version` includes the git commit, so a docs-only commit
-started a second full pass. It reproduced every per-episode outcome (39/48, temperature 0).
+Success rates with a Wilson 95 % CI. Median steps per MiniWoB episode: 2 in both versions.
+v1.1 ran twice on seeds 0–1, because `code_version` then included the git commit and a docs-only
+commit started a second pass (fixed since). Both passes had identical per-episode outcomes
+(39/48, temperature 0); the committed rows are the second pass, the first is in the git history.
 
 ![Demo: the agent adds a Trail Jacket in size M to the cart in five steps; step 2 clicks the size dropdown, gets an error and selects M in step 3](docs/media/demo-kiosk.gif)
 
@@ -155,7 +160,8 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
 `envs/{miniwob,kiosk}` · `eval` · `report` · `cli` · `demo` · `trace_template.html` ·
 `sites/kiosk/` (shop + `tasks.json`) · `docs/superpowers/specs/` (spec incl. the advisor's
 revision) · `results/` (`summary.md`, `results.jsonl` and the `trace.html` viewer per run; the
-per-episode JSON traces are git-ignored) · `scripts/` (eval sequences, demo recorder).
+per-episode JSON traces are git-ignored) · `scripts/` (eval sequences, demo recorder) ·
+`index.html` (GitHub Pages landing page).
 
 Built in one night through agent-factory, my role-based Claude Code team (separate repo): the
 work moved through a Sonnet builder, a Haiku gate auditor in a worktree, a Sonnet reviewer, and an Opus advisor at its

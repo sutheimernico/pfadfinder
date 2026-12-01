@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pfadfinder — a browser agent on a laptop CPU</title>
+<meta name="description" content="A local browser agent (Qwen3.5-4B via Ollama, CPU only) with a re-runnable eval: every episode, every step, open to inspect.">
+<style>
+:root{--forest:#1f4d3a;--forest-2:#2f6b52;--forest-tint:#e4ede6;--paper:#f7f5ef;--card:#fffdf8;--line:#e2ddcf;
+--ink:#26302a;--muted:#6b6f63;--ochre:#c8892b;--ochre-tint:#f8ecd4;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper);
+font-variant-numeric:tabular-nums}
+a{color:var(--forest-2)}
+header{background:var(--forest);color:#f3efe3;border-bottom:3px solid var(--ochre)}
+.in{max-width:980px;margin:0 auto;padding:0 20px}
+header .in{padding-top:36px;padding-bottom:32px}
+.brand{font-size:15px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:8px 0 12px;font-weight:700}
+h1 i{font-style:normal;color:#ffd78a}
+.lead{max-width:680px;opacity:.9;margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:14px 40px;margin-top:26px}
+.stat .v{font-size:30px;font-weight:700;line-height:1.1}
+.stat .v small{font-size:15px;font-weight:500;opacity:.75}
+.stat .l{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin-top:4px}
+.stat.main .v{color:#ffd78a}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.btn{display:inline-block;padding:9px 16px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}
+.btn.p{background:#ffd78a;color:var(--forest)}
+.btn.s{border:1px solid rgba(255,255,255,.35);color:#f3efe3}
+main .in{padding-top:34px;padding-bottom:50px}
+h2{font-size:22px;margin:38px 0 6px}
+h2:first-child{margin-top:0}
+.note{color:var(--muted);margin:0 0 16px;max-width:720px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-decoration:none;color:inherit;
+display:flex;flex-direction:column;gap:6px;transition:border-color .15s,transform .15s}
+a.card:hover{border-color:var(--forest-2);transform:translateY(-1px)}
+.card .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card .t{font-weight:650;font-size:17px}
+.card .r{font-family:var(--mono);font-size:14px;color:var(--forest)}
+.card .r b{font-size:18px}
+.tag{display:inline-block;font-size:12px;background:var(--ochre-tint);color:#7a5413;border-radius:10px;padding:0 8px;margin-left:6px;vertical-align:2px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:10px 16px;color:var(--muted);font-size:14px}
+ol.tasks{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px 14px 40px;margin:0}
+ol.tasks li{margin:4px 0}
+ol.tasks code{font-family:var(--mono);font-size:13px;color:var(--muted)}
+ul.honest{padding-left:20px;max-width:760px}
+ul.honest li{margin:6px 0}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .in{padding-top:18px;padding-bottom:30px}
+@media (max-width:520px){.stats{gap:14px 28px}.stat .v{font-size:25px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="brand">pfadfinder</div>
+  <h1>A browser agent that runs on a <i>laptop CPU</i>.</h1>
+  <p class="lead">Give it a goal in plain language; it reads the page as a short list of elements and acts one
+  step at a time. The model is a local Qwen3.5-4B via Ollama: no GPU, no API key, no cloud. Every number
+  below links to the run that produced it, episode by episode.</p>
+  <div class="stats">
+    <div class="stat main"><div class="v">81 % <small>[68–90]</small></div><div class="l">MiniWoB++ core, v1.1 · 39 / 48</div></div>
+    <div class="stat"><div class="v">71 % <small>[57–82]</small></div><div class="l">same tasks, v1 · 34 / 48</div></div>
+    <div class="stat"><div class="v">35 → 7 %</div><div class="l">invalid actions, v1 → v1.1</div></div>
+  </div>
+  <div class="cta">
+    <a class="btn p" href="results/miniwob-qwen3.5-4b-v1.1/trace.html">Open the v1.1 traces</a>
+    <a class="btn s" href="sites/kiosk/index.html">Try the test shop</a>
+    <a class="btn s" href="https://github.com/sutheimernico/pfadfinder">Code on GitHub</a>
+  </div>
+</div></header>
+
+<main><div class="in">
+  <h2>Watch one run</h2>
+  <p class="note">A real v1.1 episode on the test shop. In step 2 the model clicks the size dropdown, the action layer
+  answers with an error, and step 3 fixes it with a <code>select</code>. Success is read from the shop's state, never
+  from the model.</p>
+  <figure>
+    <img src="docs/media/demo-kiosk.gif" alt="The agent adds a Trail Jacket in size M to the cart in five steps" loading="lazy">
+    <figcaption>Goal: “Add one Trail Jacket in size M (any colour) to the cart.” · Qwen3.5-4B on CPU · ~3 minutes</figcaption>
+  </figure>
+
+  <h2>Every run, every step</h2>
+  <p class="note">Each viewer is one self-contained page: success rate with a Wilson 95 % interval, failure taxonomy, and
+  for every episode the observation the model saw, its thought, the action, the result and what changed.</p>
+  <div class="grid">
+    <a class="card" href="results/miniwob-qwen3.5-4b-v1.1/trace.html"><span class="k">MiniWoB++ core · seeds 0–1</span>
+      <span class="t">v1.1 (current)</span><span class="r"><b>39 / 48</b> = 81 % [68–90]</span></a>
+    <a class="card" href="results/miniwob-qwen3.5-4b/trace.html"><span class="k">MiniWoB++ core · seeds 0–1</span>
+      <span class="t">v1 (before the fixes)</span><span class="r"><b>34 / 48</b> = 71 % [57–82]</span></a>
+    <a class="card" href="results/heldout-seed2-v1.1/trace.html"><span class="k">MiniWoB++ core · seed 2, unseen instances</span>
+      <span class="t">v1.1</span><span class="r"><b>21 / 24</b> = 88 % [69–96]</span></a>
+    <a class="card" href="results/heldout-seed2-v1/trace.html"><span class="k">MiniWoB++ core · seed 2, unseen instances</span>
+      <span class="t">v1</span><span class="r"><b>18 / 24</b> = 75 % [55–88]</span></a>
+    <a class="card" href="results/kiosk-v1.1-posthoc/trace.html"><span class="k">Test shop · 8 multi-step tasks</span>
+      <span class="t">v1.1 <span class="tag">post hoc</span></span><span class="r"><b>3 / 8</b> = 38 % [14–69]</span></a>
+    <a class="card" href="results/kiosk-qwen3.5-4b/trace.html"><span class="k">Test shop · 8 multi-step tasks</span>
+      <span class="t">v1</span><span class="r"><b>0 / 8</b> = 0 % [0–32]</span></a>
+  </div>
+
+  <h2>Try the shop yourself</h2>
+  <p class="note">The <a href="sites/kiosk/index.html">test shop</a> is a static site: search, pagination, product variants, a cart
+  and a validated checkout. These are the 8 frozen tasks the agent gets. The checker reads the shop's state in
+  <code>localStorage</code>; scripted Playwright runs solve all 8.</p>
+  <ol class="tasks">
+    <li>Add one Trail Jacket in size M (any colour) to the cart. <code>add-jacket</code></li>
+    <li>Add 2 Alpine Backpacks in the colour Green to the cart. <code>backpack-green</code></li>
+    <li>Search for 'boot' restricted to the category Shoes. <code>search-boots</code></li>
+    <li>Add one Summit Anorak in size L to the cart. <code>far-page-anorak</code></li>
+    <li>Search for 'rain' and add the cheapest of the matching products to the cart. <code>cheapest-rain</code></li>
+    <li>Add 3 Canvas Totes to the cart, then change the quantity in the cart to 2. <code>tote-qty-edit</code></li>
+    <li>Put a Trail Jacket (M) and an Alpine Backpack into the cart, then remove the jacket. <code>remove-jacket</code></li>
+    <li>Order 2 Trail Jackets in size M with standard shipping to a given Berlin address. <code>order-berlin</code></li>
+  </ol>
+
+  <h2>Read this before quoting a number</h2>
+  <ul class="honest">
+    <li>n is small: 24 tasks × 2 seeds. The intervals describe <em>these</em> tasks, not browsing in general.</li>
+    <li>v1.1's fixes came from reading v1's failures on seeds 0–1. Seed 2 is the cleaner check, and it is small.
+      The unpaired 95 % interval of the improvement still includes zero.</li>
+    <li>The v1.1 shop run is post hoc (the same 8 tasks drove the analysis) and ran on a throttled, memory-starved host.</li>
+    <li>MiniWoB is a 24-task, text-only subset. A published 61 % for Qwen3.5-4B uses a different agent, budget and task set,
+      so 81 % here does not mean “beats the paper”.</li>
+  </ul>
+</div></main>
+
+<footer><div class="in">
+  MIT © Nico Sutheimer · <a href="https://github.com/sutheimernico/pfadfinder">Source, eval method and limits in the README</a>
+</div></footer>
+</body>
+</html>

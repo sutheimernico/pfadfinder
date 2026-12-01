@@ -1,48 +1,18 @@
 # pfadfinder run: miniwob-qwen3.5-4b-v1.1
 
-96 episodes. Success = environment state, never an LLM judge.
+48 episodes. Success = environment state, never an LLM judge.
 
 ## Suite: miniwob
 
-Baseline for deltas: **qwen3.5:4b code_version=360e376c86** (48 episodes).
+Baseline for deltas: **qwen3.5:4b plan=off change_obs=on verify=off** (48 episodes).
 
 ### Configurations
 
 | config | n (unique tasks) | infra | success | rate, all episodes [95% CI] | rate, non-infra episodes [95% CI] | median steps | s/episode | s/success | uncached prompt tok/episode | completion tok/episode | uncached prompt tok/success | invalid rate | truncated calls | delta vs baseline (95% CI) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| qwen3.5:4b code_version=360e376c86 | 48 (24) | 0 | 39 | 81% [68%-90%] | 81% [68%-90%] | 2 | 47.1 | 29.0 | 1186 | 141 | 726 | 7% | 0 | baseline |
-| qwen3.5:4b code_version=e38ece7c65 | 48 (24) | 0 | 39 | 81% [68%-90%] | 81% [68%-90%] | 2 | 48.8 | 30.3 | 1186 | 141 | 726 | 7% | 0 | +0 pp [-16, +16] n.s.; paired n=48: 0 wins / 0 losses |
+| qwen3.5:4b plan=off change_obs=on verify=off | 48 (24) | 0 | 39 | 81% [68%-90%] | 81% [68%-90%] | 2 | 48.8 | 30.3 | 1186 | 141 | 726 | 7% | 0 | baseline |
 
-### Per task: qwen3.5:4b code_version=360e376c86
-
-| task | n | success | rate [95% CI] | median steps | s/episode | main failure |
-|---|---|---|---|---|---|---|
-| click-button | 2 | 2 | 100% [34%-100%] | 1 | 14.8 | - |
-| click-button-sequence | 2 | 2 | 100% [34%-100%] | 2 | 31.8 | - |
-| click-link | 2 | 2 | 100% [34%-100%] | 1 | 15.9 | - |
-| click-option | 2 | 2 | 100% [34%-100%] | 2 | 31.3 | - |
-| click-checkboxes | 2 | 2 | 100% [34%-100%] | 2.5 | 44.5 | - |
-| click-dialog | 2 | 2 | 100% [34%-100%] | 3.5 | 63.2 | - |
-| click-dialog-2 | 2 | 2 | 100% [34%-100%] | 1 | 17.6 | - |
-| click-tab | 2 | 2 | 100% [34%-100%] | 1 | 18.1 | - |
-| click-tab-2-easy | 2 | 2 | 100% [34%-100%] | 1 | 18.0 | - |
-| click-test | 2 | 2 | 100% [34%-100%] | 1 | 9.2 | - |
-| click-test-2 | 2 | 2 | 100% [34%-100%] | 1 | 9.8 | - |
-| click-widget | 2 | 1 | 50% [9%-91%] | 1.5 | 23.7 | gave_up |
-| click-collapsible-nodelay | 2 | 0 | 0% [0%-66%] | 7 | 134.2 | env_fail |
-| enter-text | 2 | 2 | 100% [34%-100%] | 2 | 30.8 | - |
-| enter-text-2 | 2 | 2 | 100% [34%-100%] | 2 | 36.8 | - |
-| enter-password | 2 | 2 | 100% [34%-100%] | 3 | 52.2 | - |
-| focus-text | 2 | 2 | 100% [34%-100%] | 1 | 8.5 | - |
-| focus-text-2 | 2 | 2 | 100% [34%-100%] | 1 | 8.4 | - |
-| login-user | 2 | 2 | 100% [34%-100%] | 3 | 51.0 | - |
-| navigate-tree | 2 | 1 | 50% [9%-91%] | 3 | 55.6 | loop |
-| choose-list | 2 | 1 | 50% [9%-91%] | 2.5 | 41.8 | premature_done |
-| use-autocomplete-nodelay | 2 | 1 | 50% [9%-91%] | 5 | 101.8 | premature_done |
-| email-inbox-delete | 2 | 0 | 0% [0%-66%] | 10 | 225.4 | max_steps |
-| search-engine | 2 | 1 | 50% [9%-91%] | 4 | 86.2 | env_fail |
-
-### Per task: qwen3.5:4b code_version=e38ece7c65
+### Per task: qwen3.5:4b plan=off change_obs=on verify=off
 
 | task | n | success | rate [95% CI] | median steps | s/episode | main failure |
 |---|---|---|---|---|---|---|
@@ -73,13 +43,13 @@ Baseline for deltas: **qwen3.5:4b code_version=360e376c86** (48 episodes).
 
 ### Failure taxonomy
 
-| failure class | qwen3.5:4b code_version=360e376c86 | qwen3.5:4b code_version=e38ece7c65 |
-|---|---|---|
-| env_fail | 3 | 3 |
-| premature_done | 2 | 2 |
-| loop | 1 | 1 |
-| max_steps | 2 | 2 |
-| gave_up | 1 | 1 |
+| failure class | qwen3.5:4b plan=off change_obs=on verify=off |
+|---|---|
+| env_fail | 3 |
+| premature_done | 2 |
+| loop | 1 |
+| max_steps | 2 |
+| gave_up | 1 |
 
 ## How to read this
 
