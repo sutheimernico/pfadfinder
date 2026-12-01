@@ -114,3 +114,18 @@ eval, report, cli + tests · T3 (lead) real eval runs, ablations, README with re
 ## Risks
 CPU latency (mitigate: compact obs, think=false, keep_alive); Ollama 0.30.5 vs qwen3.5 `format`
 bugs (mitigate: test early, fallback qwen2.5:7b); MiniWoB timers (EPISODE_MAX_TIME override).
+
+## v1.1 — after advisor checkpoint "before a plan" (verdict REVISE, 02:16)
+- **MiniWoB runs with `plan=False, verify=False`** (a wrong click/submit ends the episode at once;
+  extra calls only cost time). Kiosk runs with planner + verifier on. Both are `Agent` flags.
+- **`stop_when` is polled after every action**; MiniWoB `WOB_DONE_GLOBAL` → outcome `env_done`.
+  New failure class **`env_fail`**: env ended with raw reward ≤ 0 (wrong click/submit). After an
+  env end MiniWoB re-shows `#sync-task-cover` — never observe after `done`.
+- Filter `#query`, `#reward-display`, `#sync-task-cover` out of the element list **and** the
+  `TEXT:` block (goal is already in the prompt; the countdown wastes tokens).
+- Kiosk: **fresh browser context per episode** (file:// pages share localStorage); `check` is a JS
+  expression over `localStorage` state, not over the final page.
+- Budget: time 2 smoke episodes first, then `miniwob-core` 24 tasks × seeds {0,1} + 6 kiosk tasks ×
+  1 seed. Ablations only if time remains, reported as underpowered (n=24, CI ≈ ±20 pp).
+- Hygiene: prompt tuning only on dev seeds ≥ 100; reported numbers on seeds 0–1; kiosk tasks are
+  frozen (committed) before the first real run. The 61 % anchor is cited with its disclaimer.
