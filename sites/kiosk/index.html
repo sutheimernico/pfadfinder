@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosk - Shop</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="site-header"></div>
+<main>
+  <h1>Shop</h1>
+  <form class="search" id="search-form" action="index.html" method="get" role="search">
+    <input type="search" name="q" id="q" placeholder="Search products" aria-label="Search products">
+    <select name="cat" id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <button type="submit">Search</button>
+  </form>
+  <p id="count" class="meta"></p>
+  <ul class="products" id="results"></ul>
+  <nav class="pager" id="pager" aria-label="Pagination"></nav>
+</main>
+<script src="data.js"></script><script src="app.js"></script>
+<script>
+(function () {
+  var PER_PAGE = 20;
+  var p = Kiosk.params();
+  var q = (p.get('q') || '').trim(), cat = p.get('cat') || '', page = Math.max(1, Number(p.get('page') || 1));
+  var catSel = document.getElementById('cat');
+  KIOSK_CATEGORIES.forEach(function (c) {
+    var o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o);
+  });
+  document.getElementById('q').value = q; catSel.value = cat;
+  if (q || cat) { var s = Kiosk.load(); s.lastSearch = { q: q, cat: cat }; Kiosk.save(s); }
+  var hits = KIOSK_PRODUCTS.filter(function (x) {
+    return (!q || x.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) && (!cat || x.category === cat);
+  });
+  var pages = Math.max(1, Math.ceil(hits.length / PER_PAGE));
+  page = Math.min(page, pages);
+  document.getElementById('count').textContent = hits.length + ' products found - page ' + page + ' of ' + pages;
+  document.getElementById('results').innerHTML = hits.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(function (x) {
+    return '<li><a href="product.html?id=' + x.id + '">' + Kiosk.esc(x.name) + '</a>' +
+      '<div class="meta">' + x.category + '</div><div>' + Kiosk.money(x.price) + '</div></li>';
+  }).join('');
+  if (!hits.length) document.getElementById('results').innerHTML = '<li>No products match your search.</li>';
+  function link(n, label) {
+    var u = new URLSearchParams(); if (q) u.set('q', q); if (cat) u.set('cat', cat); u.set('page', n);
+    return '<a href="index.html?' + u + '">' + label + '</a>';
+  }
+  var html = '';
+  if (page > 1) html += link(page - 1, 'Previous');
+  for (var n = 1; n <= pages; n++) html += n === page ? '<span class="current" aria-current="page">' + n + '</span>' : link(n, n);
+  if (page < pages) html += link(page + 1, 'Next');
+  document.getElementById('pager').innerHTML = pages > 1 ? html : '';
+})();
+</script></body></html>

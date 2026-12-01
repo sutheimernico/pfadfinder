@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosk - Order confirmation</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="site-header"></div>
+<main><div class="card" id="box"></div></main>
+<script src="data.js"></script><script src="app.js"></script>
+<script>
+(function () {
+  var id = Kiosk.params().get('order'), box = document.getElementById('box');
+  var o = (Kiosk.load().orders || []).filter(function (x) { return x.id === id; })[0];
+  if (!o) { box.innerHTML = '<p>Order not found.</p>'; return; }
+  box.innerHTML = '<h1>Thank you for your order!</h1><p class="ok">Order ' + o.id + ' confirmed.</p><ul>' +
+    o.items.map(function (i) { return '<li>' + i.qty + ' x ' + Kiosk.esc(i.name) + ' (' + Kiosk.esc(i.size) + ', ' + Kiosk.esc(i.colour) + ')</li>'; }).join('') +
+    '</ul><p>Shipping: ' + o.shipping + ' to ' + Kiosk.esc(o.customer.name) + ', ' + Kiosk.esc(o.customer.street) + ', ' +
+    Kiosk.esc(o.customer.postcode) + ' ' + Kiosk.esc(o.customer.city) + '</p><p>Total: ' + Kiosk.money(o.total) + '</p>' +
+    '<a class="button" href="index.html">Back to shop</a>';
+})();
+</script></body></html>

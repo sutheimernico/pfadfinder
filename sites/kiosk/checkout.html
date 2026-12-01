@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosk - Checkout</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="site-header"></div>
+<main>
+  <h1>Checkout</h1>
+  <div id="empty" hidden><p>Your cart is empty.</p><a class="button" href="index.html">Continue shopping</a></div>
+  <form id="form" class="card" novalidate>
+    <div class="row"><label for="name">Full name</label><input id="name" autocomplete="off"><p class="error" id="e-name"></p></div>
+    <div class="row"><label for="email">Email</label><input id="email" autocomplete="off"><p class="error" id="e-email"></p></div>
+    <div class="row"><label for="street">Street and number</label><input id="street" autocomplete="off"><p class="error" id="e-street"></p></div>
+    <div class="row"><label for="postcode">Postcode</label><input id="postcode" autocomplete="off"><p class="error" id="e-postcode"></p></div>
+    <div class="row"><label for="city">City</label><input id="city" autocomplete="off"><p class="error" id="e-city"></p></div>
+    <div class="row"><label for="shipping">Shipping</label>
+      <select id="shipping"><option>Standard (4,90 EUR)</option><option>Express (9,90 EUR)</option></select></div>
+    <button type="submit" id="place">Place order</button>
+  </form>
+</main>
+<script src="data.js"></script><script src="app.js"></script>
+<script>
+(function () {
+  var items = Kiosk.cart();
+  if (!items.length) { document.getElementById('form').hidden = true; document.getElementById('empty').hidden = false; return; }
+  var form = document.getElementById('form');
+  function v(id) { return document.getElementById(id).value.trim(); }
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    var err = {};
+    if (!v('name')) err.name = 'Please enter your name.';
+    if (!v('email')) err.email = 'Please enter your email.';
+    else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) err.email = 'Please enter a valid email address.';
+    if (!v('street')) err.street = 'Please enter your street.';
+    if (!v('postcode')) err.postcode = 'Please enter your postcode.';
+    else if (!/^\d{5}$/.test(v('postcode'))) err.postcode = 'Postcode must be 5 digits.';
+    if (!v('city')) err.city = 'Please enter your city.';
+    ['name', 'email', 'street', 'postcode', 'city'].forEach(function (k) {
+      document.getElementById('e-' + k).textContent = err[k] || '';
+    });
+    if (Object.keys(err).length) return;
+    var s = Kiosk.load(); s.orders = s.orders || [];
+    var shipping = v('shipping').indexOf('Express') === 0 ? 'Express' : 'Standard';
+    var total = s.cart.reduce(function (a, i) { return a + i.price * i.qty; }, 0) + (shipping === 'Express' ? 9.9 : 4.9);
+    var order = { id: 'K' + (1000 + s.orders.length + 1), items: s.cart, total: Math.round(total * 100) / 100, shipping: shipping,
+      customer: { name: v('name'), email: v('email'), street: v('street'), postcode: v('postcode'), city: v('city') } };
+    s.orders.push(order); s.cart = []; Kiosk.save(s);
+    location.href = 'confirmation.html?order=' + order.id;
+  };
+})();
+</script></body></html>

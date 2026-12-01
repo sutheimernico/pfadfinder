@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosk - Cart</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="site-header"></div>
+<main>
+  <h1>Your cart</h1>
+  <div id="cart"></div>
+</main>
+<script src="data.js"></script><script src="app.js"></script>
+<script>
+(function () {
+  function render() {
+    var items = Kiosk.cart(), box = document.getElementById('cart');
+    Kiosk.header();
+    if (!items.length) { box.innerHTML = '<p>Your cart is empty.</p><a class="button" href="index.html">Continue shopping</a>'; return; }
+    var total = 0;
+    var rows = items.map(function (i, n) {
+      total += i.price * i.qty;
+      return '<tr><td>' + Kiosk.esc(i.name) + '<div class="meta">Size ' + Kiosk.esc(i.size) + ', ' + Kiosk.esc(i.colour) + '</div></td>' +
+        '<td>' + Kiosk.money(i.price) + '</td>' +
+        '<td><input type="number" min="1" max="20" value="' + i.qty + '" aria-label="Quantity for ' + Kiosk.esc(i.name) + ' ' + Kiosk.esc(i.size) + '" data-n="' + n + '"> ' +
+        '<button type="button" class="secondary update" data-n="' + n + '">Update</button></td>' +
+        '<td>' + Kiosk.money(i.price * i.qty) + '</td>' +
+        '<td><button type="button" class="secondary remove" data-n="' + n + '" aria-label="Remove ' + Kiosk.esc(i.name) + ' ' + Kiosk.esc(i.size) + '">Remove</button></td></tr>';
+    }).join('');
+    box.innerHTML = '<table><thead><tr><th>Item</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="price">Total: ' + Kiosk.money(total) + '</p><a class="button" href="checkout.html">Proceed to checkout</a>';
+    Array.prototype.forEach.call(box.querySelectorAll('.update'), function (b) {
+      b.onclick = function () {
+        var n = Number(b.dataset.n), v = parseInt(box.querySelector('input[data-n="' + n + '"]').value, 10);
+        var s = Kiosk.load();
+        if (v >= 1 && v <= 20) { s.cart[n].qty = v; Kiosk.save(s); }
+        render();
+      };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.remove'), function (b) {
+      b.onclick = function () { var s = Kiosk.load(); s.cart.splice(Number(b.dataset.n), 1); Kiosk.save(s); render(); };
+    });
+  }
+  render();
+})();
+</script></body></html>

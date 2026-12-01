@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiosk - Product</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="site-header"></div>
+<main>
+  <p><a href="index.html">Back to shop</a></p>
+  <div class="card" id="product"></div>
+</main>
+<script src="data.js"></script><script src="app.js"></script>
+<script>
+(function () {
+  var p = Kiosk.product(Kiosk.params().get('id'));
+  var box = document.getElementById('product');
+  if (!p) { box.textContent = 'Product not found.'; return; }
+  document.title = 'Kiosk - ' + p.name;
+  function opts(a) { return a.map(function (v) { return '<option>' + Kiosk.esc(v) + '</option>'; }).join(''); }
+  box.innerHTML = '<h1>' + Kiosk.esc(p.name) + '</h1><p class="meta">' + p.category + '</p>' +
+    '<p>' + Kiosk.esc(p.description) + '</p><p class="price">' + Kiosk.money(p.price) + '</p>' +
+    '<div class="row"><label for="size">Size</label><select id="size">' + opts(p.sizes) + '</select></div>' +
+    '<div class="row"><label for="colour">Colour</label><select id="colour">' + opts(p.colours) + '</select></div>' +
+    '<div class="row"><label for="qty">Quantity</label><input id="qty" type="number" min="1" max="20" value="1"></div>' +
+    '<button id="add" type="button">Add to cart</button> <p id="msg" class="error" role="status"></p>';
+  document.getElementById('add').onclick = function () {
+    var qty = parseInt(document.getElementById('qty').value, 10);
+    var msg = document.getElementById('msg');
+    if (!(qty >= 1 && qty <= 20)) { msg.className = 'error'; msg.textContent = 'Quantity must be between 1 and 20.'; return; }
+    var size = document.getElementById('size').value, colour = document.getElementById('colour').value;
+    var s = Kiosk.load(); s.cart = s.cart || [];
+    var line = s.cart.filter(function (i) { return i.id === p.id && i.size === size && i.colour === colour; })[0];
+    if (line) line.qty += qty;
+    else s.cart.push({ id: p.id, name: p.name, size: size, colour: colour, qty: qty, price: p.price });
+    Kiosk.save(s); Kiosk.header();
+    msg.className = 'ok'; msg.textContent = 'Added ' + qty + ' x ' + p.name + ' (' + size + ', ' + colour + ') to your cart.';
+  };
+})();
+</script></body></html>
