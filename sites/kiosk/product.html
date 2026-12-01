@@ -30,6 +30,7 @@
     if (line) line.qty += qty;
     else s.cart.push({ id: p.id, name: p.name, size: size, colour: colour, qty: qty, price: p.price });
     Kiosk.save(s); Kiosk.header();
+    Kiosk.log({ type: 'add', product: p.name, qty: qty, size: size, colour: colour });
     msg.className = 'ok'; msg.textContent = 'Added ' + qty + ' x ' + p.name + ' (' + size + ', ' + colour + ') to your cart.';
   };
 })();

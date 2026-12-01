@@ -26,13 +26,15 @@ def verdict(v, reason="r"):
 def test_success_via_done(page, form_url):
     page.goto(form_url)
     ids = ids_of(page)
-    llm = FakeLLM([
-        json.dumps({"subgoals": ["type", "submit"]}),
-        act("type", ids["Username"], "ann"),
-        act("click", ids["Submit"]),
-        act("done", text="ok"),
-        verdict("accept"),
-    ])
+    llm = FakeLLM(
+        [
+            json.dumps({"subgoals": ["type", "submit"]}),
+            act("type", ids["Username"], "ann"),
+            act("click", ids["Submit"]),
+            act("done", text="ok"),
+            verdict("accept"),
+        ]
+    )
     ep = Agent(llm).run(page, "Sign up as ann")
     assert ep.outcome == "done" and ep.answer == "ok"
     assert ep.plan == ["type", "submit"]
@@ -66,13 +68,15 @@ def test_invalid_id_recorded_then_recovery(page, form_url):
 def test_verifier_rejection_continues(page, form_url):
     page.goto(form_url)
     ids = ids_of(page)
-    llm = FakeLLM([
-        act("done"),
-        verdict("reject", "nothing submitted"),
-        act("click", ids["Submit"]),
-        act("done"),
-        verdict("accept"),
-    ])
+    llm = FakeLLM(
+        [
+            act("done"),
+            verdict("reject", "nothing submitted"),
+            act("click", ids["Submit"]),
+            act("done"),
+            verdict("accept"),
+        ]
+    )
     ep = Agent(llm, plan=False).run(page, "g")
     assert ep.verifier_rejections == 1 and ep.outcome == "done"
     assert "nothing submitted" in llm.calls[2][1]
@@ -170,7 +174,6 @@ def test_stop_when_polled_after_later_actions(page, form_url):
         calls["n"] += 1
         return calls["n"] >= 2  # environment ends after the second action
 
-    llm = FakeLLM([act("type", ids["Username"], "ann"), act("click", ids["Submit"]),
-                   act("done")])
+    llm = FakeLLM([act("type", ids["Username"], "ann"), act("click", ids["Submit"]), act("done")])
     ep = Agent(llm, plan=False, verify=False).run(page, "g", stop_when=stop)
     assert ep.outcome == "env_done" and len(ep.steps) == 2 and ep.llm_calls == 2

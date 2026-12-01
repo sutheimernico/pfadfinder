@@ -130,3 +130,61 @@ def test_solve_order_with_validation(page):
     assert "confirmed" in page.inner_text("#box")
     assert kiosk.success(page, TASKS["order-berlin"])
     assert Path(kiosk.SITE / "tasks.json").exists()
+
+
+@pytest.mark.browser
+def test_lax_shortcuts_now_fail(page):
+    # adding 2 totes directly never went through qty 3 -> qty 2
+    _start(page, "tote-qty-edit")
+    _add(page, "Canvas Tote", qty=2)
+    assert not kiosk.success(page, TASKS["tote-qty-edit"])
+    # adding only the backpack skips the jacket add+remove path
+    _start(page, "remove-jacket")
+    page.evaluate("localStorage.clear()")
+    _add(page, "Alpine Backpack")
+    assert not kiosk.success(page, TASKS["remove-jacket"])
+    # a hand-edited cart without the event log does not count either
+    page.evaluate(
+        "localStorage.kiosk = JSON.stringify({cart:[{id:1,name:'Alpine Backpack',"
+        "size:'M',colour:'Green',qty:1,price:1}]})"
+    )
+    assert not kiosk.success(page, TASKS["remove-jacket"])
+
+
+@pytest.mark.browser
+def test_cart_must_contain_only_the_target(page):
+    _start(page, "add-jacket")
+    _add(page, "Alpine Backpack")
+    page.goto((kiosk.SITE / "index.html").as_uri())
+    _add(page, "Trail Jacket", size="M")
+    assert not kiosk.success(page, TASKS["add-jacket"])
+
+
+@pytest.mark.browser
+def test_order_street_is_checked_and_normalised(page):
+    _start(page, "order-berlin")
+    _add(page, "Trail Jacket", size="M", qty=2)
+    page.goto((kiosk.SITE / "checkout.html").as_uri())
+    page.fill("#name", "Anna Schmidt")
+    page.fill("#email", "anna.schmidt@example.com")
+    page.fill("#street", "Nebenweg 9")
+    page.fill("#postcode", "10115")
+    page.fill("#city", "Berlin")
+    page.click("#place")
+    page.wait_for_url("**/confirmation.html*")
+    assert not kiosk.success(page, TASKS["order-berlin"])
+    page.evaluate(
+        "var s = JSON.parse(localStorage.kiosk);"
+        "s.orders[0].customer.street = '  hauptstrasse   5 ';"
+        "localStorage.kiosk = JSON.stringify(s)"
+    )
+    assert kiosk.success(page, TASKS["order-berlin"])
+
+
+@pytest.mark.browser
+def test_event_log_records_events(page):
+    _start(page, "tote-qty-edit")
+    _add(page, "Canvas Tote", qty=3)
+    log = json.loads(page.evaluate("localStorage['kiosk.log']"))
+    assert [e["type"] for e in log] == ["search", "add"]
+    assert log[1]["product"] == "Canvas Tote" and log[1]["qty"] == 3 and "ts" in log[1]

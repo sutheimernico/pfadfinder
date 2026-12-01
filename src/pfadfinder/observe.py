@@ -73,14 +73,15 @@ _JS = """
   };
 
   const elements = [];
+  let omitted = 0;
   for (const el of document.querySelectorAll(INTERACTIVE)) {
-    if (elements.length >= maxElements) break;
     if (exclude && el.closest(exclude)) continue;
     if (el.tagName === 'OPTION' || el.tagName === 'OPTGROUP') continue;
     if (el.hasAttribute('tabindex') && parseInt(el.getAttribute('tabindex'), 10) < 0 &&
         !el.matches('a[href], button, input, select, textarea, [role], [onclick]')) continue;
     if (el.closest('[inert]')) continue;
     if (!visible(el)) continue;
+    if (elements.length >= maxElements) { omitted++; continue; }
     let id = el.getAttribute('data-pf');
     if (id === null) {
       id = String(window.__pfNext++);
@@ -98,6 +99,11 @@ _JS = """
     let options = [];
     if (tag === 'select') {
       options = Array.from(el.options).map((o) => clean(o.textContent));
+      if (options.length > 60) {
+        const extra = options.length - 60;
+        options = options.slice(0, 60);
+        options.push('+' + extra + ' more');
+      }
       const sel = el.options[el.selectedIndex];
       value = sel ? clean(sel.textContent) : '';
     } else if (tag === 'input' || tag === 'textarea') {
@@ -107,7 +113,7 @@ _JS = """
     }
     elements.push({
       id: parseInt(id, 10), role, name: nameOf(el, role).slice(0, 80), tag,
-      value: value.slice(0, 120), states, options: options.slice(0, 30),
+      value: value.slice(0, 120), states, options,
     });
   }
 
@@ -126,7 +132,7 @@ _JS = """
     total += t.length + 1;
   }
   return {
-    url: location.href, title: document.title || '', elements,
+    url: location.href, title: document.title || '', elements, omitted,
     text: clean(parts.join(' ')).slice(0, textChars),
   };
 }
@@ -147,7 +153,13 @@ def observe(page: Page, max_elements: int = 80, text_chars: int = 1500) -> Obser
         )
         for e in data["elements"]
     )
-    return Observation(url=data["url"], title=data["title"], elements=elements, text=data["text"])
+    return Observation(
+        url=data["url"],
+        title=data["title"],
+        elements=elements,
+        text=data["text"],
+        omitted=int(data.get("omitted", 0)),
+    )
 
 
 def render_element(e: Element) -> str:
@@ -167,6 +179,8 @@ def render(obs: Observation) -> str:
         lines.append(f"TITLE: {obs.title}")
     lines.append("ELEMENTS:")
     lines.extend(render_element(e) for e in obs.elements or ())
+    if obs.omitted:
+        lines.append(f"({obs.omitted} more elements not shown — scroll)")
     if not obs.elements:
         lines.append("(none)")
     lines.append("TEXT:")

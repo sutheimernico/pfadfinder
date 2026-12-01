@@ -8,7 +8,9 @@ from pfadfinder.types import Action, Element, Observation
 
 def _obs(*ids):
     return Observation(
-        url="u", title="t", text="",
+        url="u",
+        title="t",
+        text="",
         elements=tuple(Element(i, "button", f"b{i}", "button") for i in ids),
     )
 
@@ -144,7 +146,8 @@ def test_ollama_uses_generate_with_format(monkeypatch):
         seen.update(url=url, body=json)
         req = httpx.Request("POST", url)
         return httpx.Response(
-            200, request=req,
+            200,
+            request=req,
             json={"response": "{}", "prompt_eval_count": 7, "eval_count": 3, "total_duration": 2e9},
         )
 
@@ -153,5 +156,41 @@ def test_ollama_uses_generate_with_format(monkeypatch):
     assert seen["url"].endswith("/api/generate")
     b = seen["body"]
     assert b["system"] == "sys" and b["prompt"] == "p" and b["format"] == {"type": "object"}
-    assert b["think"] is False and b["options"]["num_predict"] == 200 and b["stream"] is False
+    assert b["think"] is False and b["options"]["num_predict"] == 320 and b["stream"] is False
     assert (res.text, res.prompt_tokens, res.completion_tokens, res.seconds) == ("{}", 7, 3, 2.0)
+
+
+@pytest.mark.browser
+def test_element_cap_is_reported_in_render(page):
+    page.set_content(
+        "<body>"
+        + "".join(
+            f'<button style="display:block;height:5px;padding:0">b{i}</button>' for i in range(90)
+        )
+        + "</body>"
+    )
+    obs = observe(page, max_elements=80)
+    assert len(obs.elements) == 80 and obs.omitted == 10
+    assert render(obs).splitlines()[-3] == "(10 more elements not shown — scroll)"
+    assert observe(page, max_elements=100).omitted == 0
+
+
+@pytest.mark.browser
+def test_select_options_cap_60_with_more_marker(page):
+    opts = "".join(f"<option>o{i}</option>" for i in range(70))
+    page.set_content(f'<select aria-label="Big">{opts}</select>')
+    el = observe(page).elements[0]
+    assert len(el.options) == 61 and el.options[59] == "o59" and el.options[-1] == "+10 more"
+
+
+@pytest.mark.browser
+def test_select_matches_whitespace_normalised_label(page):
+    page.set_content(
+        '<select id="s" aria-label="Size"><option>Small</option>'
+        "<option>Extra\n   Large</option></select>"
+    )
+    sid = observe(page).elements[0].id
+    assert execute(page, Action("select", sid, "Extra   Large")).ok
+    assert page.eval_on_selector("#s", "e => e.selectedIndex") == 1
+    assert execute(page, Action("select", sid, "Small")).ok
+    assert not execute(page, Action("select", sid, "Huge")).ok

@@ -97,6 +97,8 @@ class Agent:
         ep.llm_calls += 1
         ep.prompt_tokens += res.prompt_tokens
         ep.completion_tokens += res.completion_tokens
+        if res.done_reason == "length":
+            ep.meta["truncated_calls"] = ep.meta.get("truncated_calls", 0) + 1
         return res
 
     def _user_prompt(
@@ -145,6 +147,7 @@ class Agent:
             plan=self.plan,
             change_obs=self.change_obs,
             verify=self.verify,
+            truncated_calls=0,
         )
         t0 = time.monotonic()
         try:

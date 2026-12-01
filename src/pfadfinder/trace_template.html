@@ -189,7 +189,7 @@ function show(r) {
   const det = el('div', {className: 'det'}); m.append(det);
   det.append(el('h2', {textContent: r.task + ' #' + r.seed}),
     el('div', {className: 'meta'}, ...[['config', r.label], ['steps', r.steps], ['time', r.seconds + ' s'], ['LLM calls', r.llm_calls],
-      ['tokens', r.prompt_tokens + '+' + r.completion_tokens], ['invalid', r.invalid_actions], ['verifier rejections', r.verifier_rejections]]
+      ['uncached prompt + completion tok', r.prompt_tokens + '+' + r.completion_tokens], ['invalid', r.invalid_actions], ['verifier rejections', r.verifier_rejections]]
       .map(([k, v]) => el('span', {}, k + ' ', el('b', {textContent: String(v)})))));
   if (ep && ep.goal) det.append(el('div', {className: 'goal', textContent: ep.goal}));
   if (r.error) det.append(el('div', {className: 'err', textContent: 'Error: ' + r.error}));

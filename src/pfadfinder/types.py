@@ -26,6 +26,7 @@ class Observation:
     title: str
     elements: tuple[Element, ...]
     text: str  # visible page text, truncated to a budget
+    omitted: int = 0  # visible interactive elements beyond the max_elements cap
 
     def ids(self) -> list[int]:
         return [e.id for e in self.elements]
@@ -51,6 +52,7 @@ class LLMResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     seconds: float = 0.0
+    done_reason: str = ""  # Ollama done_reason; "length" = output cut off at num_predict
 
 
 @dataclass

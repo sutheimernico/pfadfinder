@@ -104,7 +104,8 @@ def test_run_suite_row_trace_and_resume(tmp_path, browser):
     assert r["success"] and r["raw_reward"] > 0 and r["failure_class"] == ""
     assert r["steps"] == 1 and r["llm_calls"] == 1 and r["prompt_tokens"] == 50
     trace = json.loads((tmp_path / r["trace"]).read_text())
-    assert trace["episode"]["goal"] and trace["config"] == cfg
+    assert trace["episode"]["goal"] and cfg.items() <= trace["config"].items()
+    assert trace["config"]["code_version"] == r["config"]["code_version"]
     assert (tmp_path / "traces/click-test__0.json").exists()
     # resume: nothing re-run, file unchanged
     rows2 = run_suite(
@@ -187,8 +188,10 @@ def test_report_rendering(tmp_path):
     (tmp_path / "results.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     summary, trace = render_report(tmp_path)
     md = summary.read_text()
-    assert "Suite: kiosk" in md and "| loop |" in md and "delta vs first" in md and "-50 pp" in md
-    assert "m plan=on" in md and "m plan=off" in md
+    assert (
+        "Suite: kiosk" in md and "| loop |" in md and "delta vs baseline" in md and "-50 pp" in md
+    )
+    assert "m plan=on" in md and "m plan=off" in md and "Baseline for deltas: **m plan=on**" in md
     html = trace.read_text()
     assert "press go" in html and "</script> things" not in html  # escaped inside JSON payload
     assert "Observation" in html
@@ -228,3 +231,210 @@ def test_agent_recorded_error_kind_drives_failure_class():
     for kind, expected in [("llm", "llm_error"), ("agent", "agent_error"), ("env", "env_error")]:
         ep = Episode(goal="g", outcome="error", meta={"error_kind": kind})
         assert classify_failure(ep, success=False) == expected
+
+
+# --- review round 2 -------------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_resume_key_includes_code_version(tmp_path, browser, monkeypatch):
+    from pfadfinder import agent as agent_mod
+    from pfadfinder.eval import code_version
+
+    ClickTestAgent.calls = 0
+    cfg = {"model": "stub"}
+    run_suite("miniwob", ["click-test"], [0], ClickTestAgent, tmp_path, config=cfg, browser=browser)
+    assert ClickTestAgent.calls == 1
+    v1 = code_version()
+    monkeypatch.setattr(agent_mod, "SYSTEM_PROMPT", agent_mod.SYSTEM_PROMPT + " changed")
+    assert code_version() != v1
+    run_suite("miniwob", ["click-test"], [0], ClickTestAgent, tmp_path, config=cfg, browser=browser)
+    assert ClickTestAgent.calls == 2  # prompt change: old row is not reused
+    versions = {r["config"]["code_version"] for r in read_rows(tmp_path / "results.jsonl")}
+    assert len(versions) == 2
+
+
+def test_code_version_covers_llm_options_and_tasks(monkeypatch):
+    from pfadfinder.eval import code_version
+
+    assert code_version({"num_ctx": 8192}) != code_version({"num_ctx": 4096})
+    assert code_version({"temperature": 0.0}) != code_version({"temperature": 0.7})
+    monkeypatch.setattr(kiosk.TASKS_FILE.__class__, "read_text", lambda self, **kw: "x")
+    assert code_version() != ""
+
+
+@pytest.mark.browser
+def test_infra_failures_are_rerun_on_resume(tmp_path, browser):
+    import httpx
+
+    class Boom:
+        def run(self, page, goal, stop_when=None):
+            raise httpx.ConnectError("down")
+
+    cfg = {"model": "stub"}
+    rows = run_suite("miniwob", ["click-test"], [0], Boom, tmp_path, config=cfg, browser=browser)
+    assert rows[0]["failure_class"] == "llm_error"
+    ClickTestAgent.calls = 0
+    rows = run_suite(
+        "miniwob", ["click-test"], [0], ClickTestAgent, tmp_path, config=cfg, browser=browser
+    )
+    assert ClickTestAgent.calls == 1 and rows[0]["success"]
+    on_disk = read_rows(tmp_path / "results.jsonl")
+    assert len(on_disk) == 1 and on_disk[0]["success"]  # the infra row was dropped, not kept
+
+
+def test_summarize_separates_infra():
+    base = dict(prompt_tokens=10, completion_tokens=1, invalid_actions=0, steps=1, seconds=1.0)
+    rows = [
+        {**base, "task": "a", "success": True, "failure_class": ""},
+        {**base, "task": "b", "success": False, "failure_class": "loop"},
+        {**base, "task": "b", "success": False, "failure_class": "timeout"},
+        {**base, "task": "c", "success": False, "failure_class": "llm_error",
+         "truncated_calls": 2},
+    ]  # fmt: skip
+    s = summarize(rows)
+    assert (s["n"], s["infra"], s["n_non_infra"], s["unique_tasks"]) == (4, 2, 2, 3)
+    assert s["rate"] == 0.25 and s["rate_non_infra"] == 0.5 and s["truncated_calls"] == 2
+
+
+def test_newcombe_ci_known_value():
+    from pfadfinder.eval import newcombe_diff_ci
+
+    lo, hi = newcombe_diff_ci(56, 70, 48, 80)  # Newcombe 1998 example 1: 0.2 [0.0524, 0.3339]
+    assert lo == pytest.approx(0.0524, abs=2e-3) and hi == pytest.approx(0.3339, abs=2e-3)
+    lo, hi = newcombe_diff_ci(5, 10, 5, 10)
+    assert lo < 0 < hi
+
+
+def test_config_labels_name_every_differing_key():
+    from pfadfinder.eval import config_labels
+
+    a = {"model": "m", "plan": True, "max_steps": 10, "history": 6}
+    b = {**a, "max_steps": 12}
+    c = {**a, "history": 3, "verify": False}
+    la, lb, lc = config_labels([a, b, c])
+    assert "max_steps=10" in la and "max_steps=12" in lb and "history=3" in lc
+    assert "verify=off" in lc and len({la, lb, lc}) == 3
+    assert "plan" not in la  # identical across groups: not part of the label
+
+
+def _grp(label_cfg, results):
+    return [
+        {
+            "task": f"t{i}",
+            "seed": 0,
+            "suite": "kiosk",
+            "config": label_cfg,
+            "outcome": "done",
+            "success": ok,
+            "raw_reward": 0.0,
+            "steps": 3,
+            "seconds": 1.0,
+            "llm_calls": 3,
+            "prompt_tokens": 10,
+            "completion_tokens": 2,
+            "invalid_actions": 0,
+            "verifier_rejections": 0,
+            "failure_class": "" if ok else "loop",
+            "truncated_calls": 1,
+            "trace": "",
+        }  # fmt: skip
+        for i, ok in enumerate(results)
+    ]
+
+
+def test_summary_baseline_delta_ci_and_pairs():
+    base = _grp({"model": "m", "max_steps": 8}, [True, False, True, False, False])
+    other = _grp({"model": "m", "max_steps": 12}, [True, True, True, False])
+    md = build_summary(base + other)
+    assert "Baseline for deltas: **m max_steps=8** (5 episodes)" in md
+    assert "m max_steps=12" in md and "n.s." in md  # tiny n: interval spans 0
+    assert "paired n=4: 1 wins / 0 losses" in md
+    assert "fixed task set" in md and "temperature 0" in md and "uncached prompt tokens" in md
+    md2 = build_summary(base + other, baseline="m max_steps=12")
+    assert "Baseline for deltas: **m max_steps=12**" in md2
+    # strong effect: CI excludes 0, no n.s.
+    big = _grp({"model": "m", "max_steps": 12}, [True] * 40)
+    weak = _grp({"model": "m", "max_steps": 8}, [False] * 40)
+    row = [
+        ln
+        for ln in build_summary(big + weak, baseline="m max_steps=8").splitlines()
+        if "m max_steps=12 |" in ln
+    ][0]
+    assert "n.s." not in row and "+100 pp" in row
+
+
+@pytest.mark.browser
+def test_deadline_semantics(tmp_path, browser):
+    # success stays success after the deadline; flagged, not relabelled
+    rows = run_suite(
+        "miniwob", ["click-test"], [0], ClickTestAgent, tmp_path / "a", timeout=-1, browser=browser
+    )
+    assert rows[0]["success"] and rows[0]["failure_class"] == "" and rows[0]["over_deadline"]
+    assert rows[0]["agent_outcome"] == "env_done"
+    # slow agent that never polls stop_when: real outcome kept, not labelled timeout
+    rows = run_suite(
+        "miniwob", ["click-test"], [0], LazyAgent, tmp_path / "b", timeout=-1, browser=browser
+    )
+    assert rows[0]["failure_class"] == "premature_done" and rows[0]["over_deadline"]
+    assert rows[0]["agent_outcome"] == "done"
+
+
+def test_ollama_http_timeout_capped_by_deadline(monkeypatch):
+    import time
+
+    import httpx
+
+    from pfadfinder.llm import LLMError, OllamaLLM
+
+    seen = {}
+
+    def fake_post(url, json, timeout):
+        seen["timeout"] = timeout
+        return httpx.Response(
+            200, request=httpx.Request("POST", url),
+            json={"response": "{}", "done_reason": "length"},
+        )  # fmt: skip
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    llm = OllamaLLM("m", timeout=900)
+    res = llm.complete("s", "p", None)
+    assert seen["timeout"] == 300 and res.done_reason == "length"
+    llm.deadline = time.monotonic() + 20
+    llm.complete("s", "p", None)
+    assert 0 < seen["timeout"] <= 20
+    llm.deadline = time.monotonic() - 1
+    with pytest.raises(LLMError):
+        llm.complete("s", "p", None)
+    assert llm.deadline_hit
+
+
+@pytest.mark.browser
+def test_deadline_hit_by_llm_is_labelled_timeout(tmp_path, browser):
+    from pfadfinder.agent import Agent
+    from pfadfinder.llm import OllamaLLM
+
+    llm = OllamaLLM("m")
+    rows = run_suite(
+        "kiosk", ["add-jacket"], [0], lambda: Agent(llm, plan=False, verify=False), tmp_path,
+        timeout=-1, browser=browser,
+    )  # fmt: skip
+    assert rows[0]["failure_class"] == "timeout" and rows[0]["over_deadline"]
+    assert rows[0]["agent_outcome"] == "error"
+    assert rows[0]["config"]["llm"]["num_predict"] == 320
+
+
+@pytest.mark.browser
+def test_agent_counts_truncated_calls(page, form_url):
+    from pfadfinder.agent import Agent
+    from pfadfinder.types import LLMResult
+
+    class Cut:
+        def complete(self, system, prompt, schema):
+            return LLMResult(
+                text='{"kind":"fail","id":null,"text":"x","thought":""}', done_reason="length"
+            )
+
+    page.goto(form_url)
+    ep = Agent(Cut(), plan=False, verify=False).run(page, "g")
+    assert ep.meta["truncated_calls"] == 1

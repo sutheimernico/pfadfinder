@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import statistics
+import subprocess
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -24,6 +25,56 @@ FAILURE_CLASSES = [
 ]  # fmt: skip
 
 
+INFRA_CLASSES = ("llm_error", "env_error", "agent_error", "timeout")  # not the agent's fault
+_REPO = Path(__file__).resolve().parents[2]
+
+
+def _git(*args: str) -> str:
+    try:
+        out = subprocess.run(
+            ["git", *args], cwd=_REPO, capture_output=True, text=True, timeout=10, check=False
+        )
+        return out.stdout if out.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def llm_options(agent: Any) -> dict:
+    """Generation options of the agent's LLM (empty for stubs); part of the resume key."""
+    llm = getattr(agent, "llm", None)
+    llm = getattr(llm, "inner", llm)
+    return {
+        k: getattr(llm, k)
+        for k in ("num_ctx", "num_predict", "temperature", "think")
+        if hasattr(llm, k)
+    }
+
+
+def code_version(opts: dict | None = None) -> str:
+    """Short hash over everything that changes agent behaviour but is not a CLI flag.
+
+    Git HEAD plus the uncommitted diff of src/ and sites/ (so edits between commits count),
+    the three prompts, the frozen kiosk tasks, observation limits and LLM options.
+    """
+    import inspect
+
+    from pfadfinder import agent as agent_mod
+    from pfadfinder.observe import observe
+
+    sig = inspect.signature(observe).parameters
+    parts = [
+        _git("rev-parse", "HEAD").strip(),
+        _git("diff", "HEAD", "--", "src", "sites"),
+        agent_mod.SYSTEM_PROMPT,
+        agent_mod.PLANNER_SYSTEM,
+        agent_mod.VERIFIER_SYSTEM,
+        kiosk.TASKS_FILE.read_text(encoding="utf-8"),
+        f"max_elements={sig['max_elements'].default} text_chars={sig['text_chars'].default}",
+        json.dumps(opts or {}, sort_keys=True),
+    ]
+    return hashlib.sha1("\x00".join(parts).encode()).hexdigest()[:10]
+
+
 def wilson_ci(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """Wilson score interval for a binomial proportion."""
     if n <= 0:
@@ -33,6 +84,20 @@ def wilson_ci(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
     centre = (p + z * z / (2 * n)) / denom
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
     return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+def newcombe_diff_ci(s1: int, n1: int, s2: int, n2: int, z: float = 1.96) -> tuple[float, float]:
+    """Newcombe hybrid score interval (method 10) for p1 - p2."""
+    if n1 <= 0 or n2 <= 0:
+        return (-1.0, 1.0)
+    p1, p2 = s1 / n1, s2 / n2
+    l1, u1 = wilson_ci(s1, n1, z)
+    l2, u2 = wilson_ci(s2, n2, z)
+    d = p1 - p2
+    return (
+        d - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2),
+        d + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2),
+    )
 
 
 def _last_steps_invalid(ep: Episode) -> bool:
@@ -75,6 +140,9 @@ def summarize(rows: list[dict]) -> dict[str, Any]:
     n = len(rows)
     ok = [r for r in rows if r["success"]]
     lo, hi = wilson_ci(len(ok), n)
+    infra = [r for r in rows if r.get("failure_class") in INFRA_CLASSES]
+    n_clean = n - len(infra)
+    clo, chi = wilson_ci(len(ok), n_clean)
 
     def mean(xs: list[float]) -> float:
         return sum(xs) / len(xs) if xs else 0.0
@@ -89,6 +157,17 @@ def summarize(rows: list[dict]) -> dict[str, Any]:
         "rate": len(ok) / n if n else 0.0,
         "ci_low": lo,
         "ci_high": hi,
+        "unique_tasks": len({r.get("task") for r in rows}),
+        "infra": len(infra),
+        "n_non_infra": n_clean,
+        "rate_non_infra": len(ok) / n_clean if n_clean else 0.0,
+        "ci_low_non_infra": clo,
+        "ci_high_non_infra": chi,
+        "truncated_calls": sum(r.get("truncated_calls", 0) for r in rows),
+        "over_deadline": sum(1 for r in rows if r.get("over_deadline")),
+        "mean_prompt_tokens": mean([r["prompt_tokens"] for r in rows]),
+        "mean_prompt_tokens_success": mean([r["prompt_tokens"] for r in ok]),
+        "mean_completion_tokens": mean([r["completion_tokens"] for r in rows]),
         "median_steps": statistics.median([r["steps"] for r in rows]) if rows else 0,
         "mean_seconds": mean([r["seconds"] for r in rows]),
         "mean_seconds_success": mean([r["seconds"] for r in ok]),
@@ -111,6 +190,35 @@ def config_label(config: dict) -> str:
         if k in config:
             parts.append(f"{k}={'on' if config[k] else 'off'}")
     return " ".join(parts) or "default"
+
+
+def _flatten(config: dict, prefix: str = "") -> dict[str, Any]:
+    flat: dict[str, Any] = {}
+    for k, v in config.items():
+        if isinstance(v, dict):
+            flat.update(_flatten(v, f"{prefix}{k}."))
+        else:
+            flat[f"{prefix}{k}"] = v
+    return flat
+
+
+def config_labels(configs: list[dict]) -> list[str]:
+    """One label per config: the model plus every key whose value differs between them."""
+    if len(configs) <= 1:
+        return [config_label(c) for c in configs]
+    flats = [_flatten(c) for c in configs]
+    keys = list(dict.fromkeys(k for f in flats for k in f))
+    varying = [k for k in keys if len({json.dumps(f.get(k), sort_keys=True) for f in flats}) > 1]
+    labels = []
+    for f in flats:
+        parts = [str(f["model"])] if "model" in f else []
+        for k in varying:
+            if k == "model":
+                continue
+            v = f.get(k, "-")
+            parts.append(f"{k}={'on' if v is True else 'off' if v is False else v}")
+        labels.append(" ".join(parts) or "default")
+    return labels
 
 
 def read_rows(path: Path) -> list[dict]:
@@ -147,6 +255,11 @@ def run_episode(
     t0 = time.monotonic()
     deadline = t0 + timeout
     timed_out = {"v": False}
+    # The LLM wrapper caps each HTTP call at the time left, so one slow call cannot overrun.
+    llm = getattr(agent, "llm", None)
+    if llm is not None and hasattr(llm, "deadline"):
+        llm.deadline = deadline
+        llm.deadline_hit = False
     goal = task
     success, reward, env_done = False, 0.0, False
     try:
@@ -186,10 +299,17 @@ def run_episode(
         ep.meta["failure_hint"] = "env_error"
     finally:
         ctx.close()
+        if llm is not None and hasattr(llm, "deadline"):
+            llm.deadline = None
     elapsed = time.monotonic() - t0
     if not ep.seconds:
         ep.seconds = elapsed
-    if not success and (timed_out["v"] or elapsed > timeout):
+    ep.meta["agent_outcome"] = ep.outcome  # what the agent itself concluded, before any relabel
+    fired = timed_out["v"] or bool(getattr(llm, "deadline_hit", False))
+    if fired or elapsed > timeout:
+        ep.meta["over_deadline"] = True
+    # Env state is the truth: success stays success. `timeout` only if the deadline really fired.
+    if not success and fired:
         ep.outcome = "error"
         ep.meta["failure_hint"] = "timeout"
     return ep, success, reward, env_done
@@ -218,12 +338,26 @@ def run_suite(
     out = Path(out_dir)
     (out / "traces").mkdir(parents=True, exist_ok=True)
     results = out / "results.jsonl"
+    probe = agent_factory()
+    llm_opts = llm_options(probe)
+    if llm_opts:
+        config["llm"] = llm_opts
+    config["code_version"] = code_version(llm_opts)
     key = config_key(config)
-    existing = {
-        (r["task"], r["seed"]): r
-        for r in read_rows(results)
-        if r["suite"] == suite and config_key(r["config"]) == key
-    }
+    wanted = {(t, s) for t in tasks for s in seeds}
+    existing: dict[tuple, dict] = {}
+    kept: list[dict] = []
+    dropped = False
+    for r in read_rows(results):
+        same = r["suite"] == suite and config_key(r["config"]) == key
+        if same and r.get("failure_class") in INFRA_CLASSES and (r["task"], r["seed"]) in wanted:
+            dropped = True  # infrastructure failure: rerun instead of freezing it
+            continue
+        kept.append(r)
+        if same:
+            existing[(r["task"], r["seed"])] = r
+    if dropped:
+        results.write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
     rows: list[dict] = []
     pw_ctx = None
     if browser is None:
@@ -248,6 +382,9 @@ def run_suite(
                     "invalid_actions": ep.invalid_actions,
                     "verifier_rejections": ep.verifier_rejections,
                     "failure_class": classify_failure(ep, ok, reward, env_done),
+                    "truncated_calls": ep.meta.get("truncated_calls", 0),
+                    "agent_outcome": ep.meta.get("agent_outcome", ep.outcome),
+                    "over_deadline": bool(ep.meta.get("over_deadline")),
                 }  # fmt: skip
                 tpath = _trace_path(out / "traces", task, seed, config)
                 row["trace"] = f"traces/{tpath.name}"

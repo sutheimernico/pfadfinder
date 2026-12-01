@@ -24,7 +24,7 @@
     var o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o);
   });
   document.getElementById('q').value = q; catSel.value = cat;
-  if (q || cat) { var s = Kiosk.load(); s.lastSearch = { q: q, cat: cat }; Kiosk.save(s); }
+  if (q || cat) { var s = Kiosk.load(); s.lastSearch = { q: q, cat: cat }; Kiosk.save(s); Kiosk.log({ type: 'search', q: q, cat: cat }); }
   var hits = KIOSK_PRODUCTS.filter(function (x) {
     return (!q || x.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) && (!cat || x.category === cat);
   });

@@ -23,11 +23,14 @@ with sync_playwright() as p:
         goal = page.evaluate("core.getUtterance()")
         t = time.time()
         ep = Agent(OllamaLLM(model), plan=False, verify=False).run(
-            page, goal, stop_when=lambda pg=page: pg.evaluate("WOB_DONE_GLOBAL"))
+            page, goal, stop_when=lambda pg=page: pg.evaluate("WOB_DONE_GLOBAL")
+        )
         reward = page.evaluate("WOB_RAW_REWARD_GLOBAL")
-        print(f"{task}: outcome={ep.outcome} reward={reward} steps={len(ep.steps)} "
-              f"{time.time()-t:.1f}s calls={ep.llm_calls} ptok={ep.prompt_tokens} "
-              f"ctok={ep.completion_tokens} goal={goal!r}")
+        print(
+            f"{task}: outcome={ep.outcome} reward={reward} steps={len(ep.steps)} "
+            f"{time.time() - t:.1f}s calls={ep.llm_calls} ptok={ep.prompt_tokens} "
+            f"ctok={ep.completion_tokens} goal={goal!r}"
+        )
         for s in ep.steps:
             print("   ", s.action, s.result, s.note[:80], f"{s.llm_seconds:.1f}s")
         page.close()

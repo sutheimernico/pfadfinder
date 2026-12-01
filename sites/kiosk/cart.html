@@ -29,12 +29,12 @@
       b.onclick = function () {
         var n = Number(b.dataset.n), v = parseInt(box.querySelector('input[data-n="' + n + '"]').value, 10);
         var s = Kiosk.load();
-        if (v >= 1 && v <= 20) { s.cart[n].qty = v; Kiosk.save(s); }
+        if (v >= 1 && v <= 20) { s.cart[n].qty = v; Kiosk.save(s); Kiosk.log({ type: 'qty', product: s.cart[n].name, qty: v, size: s.cart[n].size, colour: s.cart[n].colour }); }
         render();
       };
     });
     Array.prototype.forEach.call(box.querySelectorAll('.remove'), function (b) {
-      b.onclick = function () { var s = Kiosk.load(); s.cart.splice(Number(b.dataset.n), 1); Kiosk.save(s); render(); };
+      b.onclick = function () { var s = Kiosk.load(), gone = s.cart.splice(Number(b.dataset.n), 1)[0]; Kiosk.save(s); Kiosk.log({ type: 'remove', product: gone.name, qty: gone.qty, size: gone.size, colour: gone.colour }); render(); };
     });
   }
   render();

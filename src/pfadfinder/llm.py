@@ -33,7 +33,7 @@ class OllamaLLM:
         think: bool = False,
         keep_alive: str = "15m",
         timeout: float = 300,
-        num_predict: int = 200,
+        num_predict: int = 320,
     ) -> None:
         self.num_predict = num_predict
         self.model = model
@@ -43,6 +43,9 @@ class OllamaLLM:
         self.think = think
         self.keep_alive = keep_alive
         self.timeout = timeout
+        # Monotonic episode deadline, set by eval; caps each HTTP call at the time left.
+        self.deadline: float | None = None
+        self.deadline_hit = False
 
     def complete(self, system: str, prompt: str, schema: dict | None = None) -> LLMResult:
         body: dict[str, Any] = {
@@ -62,12 +65,21 @@ class OllamaLLM:
         if schema is not None:
             body["format"] = schema
         t0 = time.monotonic()
+        timeout = min(self.timeout, 300)
+        if self.deadline is not None:
+            remaining = self.deadline - t0
+            if remaining <= 0:
+                self.deadline_hit = True
+                raise LLMError("episode deadline reached before the model call")
+            timeout = min(timeout, remaining)
         try:
-            resp = httpx.post(f"{self.host}/api/generate", json=body, timeout=self.timeout)
+            resp = httpx.post(f"{self.host}/api/generate", json=body, timeout=timeout)
             resp.raise_for_status()
             data = resp.json()
             text = data["response"]
         except (httpx.HTTPError, KeyError, ValueError) as exc:
+            if self.deadline is not None and time.monotonic() >= self.deadline - 0.5:
+                self.deadline_hit = True
             raise LLMError(f"ollama request failed: {exc!r}") from exc
         wall = time.monotonic() - t0
         total_ns = data.get("total_duration")
@@ -76,6 +88,7 @@ class OllamaLLM:
             prompt_tokens=int(data.get("prompt_eval_count") or 0),
             completion_tokens=int(data.get("eval_count") or 0),
             seconds=total_ns / 1e9 if total_ns else wall,
+            done_reason=str(data.get("done_reason") or ""),
         )
 
 

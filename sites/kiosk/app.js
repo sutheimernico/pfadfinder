@@ -4,6 +4,14 @@ var Kiosk = (function () {
     try { return JSON.parse(localStorage.getItem('kiosk') || '{}'); } catch (e) { return {}; }
   }
   function save(s) { localStorage.setItem('kiosk', JSON.stringify(s)); }
+  // Append-only event log (separate key) so checks can require the path, not just the end state.
+  function log(ev) {
+    var l;
+    try { l = JSON.parse(localStorage.getItem('kiosk.log') || '[]'); } catch (e) { l = []; }
+    ev.ts = Date.now();
+    l.push(ev);
+    localStorage.setItem('kiosk.log', JSON.stringify(l));
+  }
   function cart() { return load().cart || []; }
   function money(v) { return v.toFixed(2).replace('.', ',') + ' EUR'; }
   function product(id) {
@@ -23,6 +31,6 @@ var Kiosk = (function () {
       '<nav><a href="index.html">Shop</a> <a href="cart.html">Cart (' + n + ')</a></nav></div>';
   }
   document.addEventListener('DOMContentLoaded', header);
-  return { load: load, save: save, cart: cart, money: money, product: product, params: params,
+  return { load: load, save: save, log: log, cart: cart, money: money, product: product, params: params,
     esc: esc, header: header };
 })();

@@ -78,6 +78,28 @@ def parse_action(raw: str, obs: Observation) -> Action:
     )
 
 
+def _norm(s: str) -> str:
+    return " ".join(s.split())
+
+
+def _select_target(loc, text: str) -> dict:
+    """Exact label first, then a whitespace-normalised match over the element's options."""
+    try:
+        labels = loc.evaluate(
+            "el => el.options ? Array.from(el.options).map(o => o.label || o.textContent) : []",
+            timeout=_TIMEOUT_MS,
+        )
+    except PlaywrightError:
+        return {"label": text}
+    if text in labels:
+        return {"label": text}
+    wanted = _norm(text)
+    for i, lab in enumerate(labels):
+        if _norm(lab) == wanted:
+            return {"index": i}
+    return {"label": text}
+
+
 def execute(page: Page, action: Action) -> ActionResult:
     try:
         kind = action.kind
@@ -92,7 +114,7 @@ def execute(page: Page, action: Action) -> ActionResult:
                     loc.click(timeout=_TIMEOUT_MS)
                     page.keyboard.type(action.text)
             else:
-                loc.select_option(label=action.text, timeout=_TIMEOUT_MS)
+                loc.select_option(**_select_target(loc, action.text), timeout=_TIMEOUT_MS)
         elif kind == "scroll":
             page.mouse.wheel(0, -600 if action.text.strip().lower() == "up" else 600)
         elif kind == "back":

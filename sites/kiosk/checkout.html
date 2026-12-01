@@ -43,6 +43,7 @@
     var order = { id: 'K' + (1000 + s.orders.length + 1), items: s.cart, total: Math.round(total * 100) / 100, shipping: shipping,
       customer: { name: v('name'), email: v('email'), street: v('street'), postcode: v('postcode'), city: v('city') } };
     s.orders.push(order); s.cart = []; Kiosk.save(s);
+    Kiosk.log({ type: 'order', product: order.items.map(function (i) { return i.name; }).join(','), qty: order.items.reduce(function (a, i) { return a + i.qty; }, 0) });
     location.href = 'confirmation.html?order=' + order.id;
   };
 })();

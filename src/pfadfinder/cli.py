@@ -120,7 +120,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
     s = summarize(rows)
     print(f"\n{config_label(config)}: {s['successes']}/{s['n']} = {100 * s['rate']:.0f}% "
           f"[{100 * s['ci_low']:.0f}-{100 * s['ci_high']:.0f}]")  # fmt: skip
-    render_report(out)
+    render_report(out, baseline=args.baseline)
     print(f"report: {out / 'summary.md'}, {out / 'trace.html'}")
     return 0
 
@@ -128,7 +128,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
 def cmd_report(args: argparse.Namespace) -> int:
     from pfadfinder.report import render_report
 
-    summary, trace = render_report(args.run_dir)
+    summary, trace = render_report(args.run_dir, baseline=args.baseline)
     print(f"wrote {summary}\nwrote {trace}")
     return 0
 
@@ -151,11 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--out")
     e.add_argument("--timeout", type=float, default=600.0)
     e.add_argument("--headed", action="store_true")
+    e.add_argument("--baseline", help="config label to use as delta baseline in the report")
     _add_agent_flags(e)
     e.set_defaults(func=cmd_eval)
 
     p = sub.add_parser("report", help="render summary.md and trace.html for a run dir")
     p.add_argument("run_dir")
+    p.add_argument("--baseline", help="config label to use as delta baseline")
     p.set_defaults(func=cmd_report)
 
     args = ap.parse_args(argv)
