@@ -140,3 +140,11 @@ bugs (mitigate: test early, fallback qwen2.5:7b); MiniWoB timers (EPISODE_MAX_TI
 - Deviations: `/api/generate` instead of `/api/chat` (Ollama bug); `code_version` resume keys,
   infra-failure reruns, deadline-aware LLM calls added after review.
 - Open: v1.1 fixes (`feat/clickable-detection`) unevaluated; held-out run, ablation, 9B comparison.
+
+## Outcome (2026-12-01 afternoon/evening, v1.1)
+- Held-out seed 2: v1 18/24 → v1.1 21/24 (4 wins, 1 loss); then seeds 0–1: 34/48 → 39/48
+  (5 wins, 0 losses), invalid actions 35 % → 7 %. Kiosk 0/8 → 3/8 (post hoc). v1.1 merged into
+  `feat/v1`.
+- Added: demo GIF recorder, trace-viewer path redaction, `scripts/finish-eval.sh`.
+- Still open: ablation (15/24) and 9B, cut by host memory pressure from other local jobs; JSON
+  leak into `text` (one case); premature `done` on kiosk.
