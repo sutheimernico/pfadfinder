@@ -3,7 +3,7 @@
 **A browser agent that runs on a laptop CPU.** You give it a goal in plain language. It reads the
 page as a compact list of interactive elements, picks one action at a time and keeps going until
 the goal is met. The model is a local Ollama model (Qwen3.5-4B). It runs with no API key, no GPU
-and no cloud. Every number below comes from a reproducible offline eval with confidence intervals
+and no cloud. Every number below comes from a re-runnable offline eval with confidence intervals
 and a failure taxonomy.
 
 ## Results (qwen3.5:4b on a laptop CPU)
@@ -12,11 +12,13 @@ and a failure taxonomy.
 |---|---|---|
 | **MiniWoB++ `miniwob-core`**, 24 tasks × seeds 0, 1 (the reported numbers) | 34 / 48 = 71 % [57–82 %] | **39 / 48 = 81 % [68–90 %]** |
 | MiniWoB++ `miniwob-core`, seed 2 (instances never seen in development) | 18 / 24 = 75 % [55–88 %] | 21 / 24 = 88 % [69–96 %] |
-| invalid actions, share of all steps (seeds 0, 1) | 35 % | **7 %** |
+| invalid actions, share of all steps (seeds 0, 1 / seed 2) | 35 % / 35 % | **7 % / 16 %** |
 | `kiosk`, our multi-step shop, 8 tasks (v1.1: post hoc, see below) | 0 / 8 = 0 % [0–32 %] | 3 / 8 = 38 % [14–69 %] |
 | seconds per episode / per step (seeds 0, 1) | 56.7 / 16.7 | 47.1 / 18.2 |
 
-Success rates with a Wilson 95 % CI. Median steps per MiniWoB episode: 2 in both versions.
+Success rates with a Wilson 95 % CI. Median steps per MiniWoB episode: 2 in both versions. The
+v1.1 rows on seeds 0–1 ran twice: `code_version` includes the git commit, so a docs-only commit
+started a second full pass. It reproduced every per-episode outcome (39/48, temperature 0).
 
 ![Demo: the agent adds a Trail Jacket in size M to the cart in five steps; step 2 clicks the size dropdown, gets an error and selects M in step 3](docs/media/demo-kiosk.gif)
 
@@ -28,10 +30,12 @@ from the shop's state, not from the model.*
 
 ### From v1 to v1.1: failure analysis, fix, re-measure
 **What v1's failures said.** MiniWoB failures (14): `invalid_action` 4, `env_fail` 3, `loop` 2,
-`premature_done` 2, `gave_up` 2, `max_steps` 1. 35 % of all actions were invalid. Most came from
-`click-link`, `navigate-tree` and `click-tab-2-easy`: their targets are `<span>`s whose click
-handlers are attached in JavaScript, so they match no interactive selector and **never appeared
-in the observation**. The model could only pick wrong ids. On kiosk, all 8 tasks failed. The
+`premature_done` 2, `gave_up` 2, `max_steps` 1. 35 % of all actions were invalid, and 56 of the
+57 invalid actions came from four tasks: `email-inbox-delete` (20 of 20 steps), `navigate-tree`
+(15/16), `click-link` (13/14) and `click-collapsible-nodelay` (8/14). In `click-link`,
+`navigate-tree` and `click-tab-2-easy` the targets are `<span>`s whose click handlers are
+attached in JavaScript, so they match no interactive selector and **never appeared in the
+observation**. The model could only pick wrong ids. On kiosk, all 8 tasks failed. The
 model clicked a `<select>` instead of using the `select` action. The planner, without seeing the
 page, planned generic browsing ("open a search engine"). And the verifier accepted a `done`
 while its own reason admitted that a part was missing. The kiosk checker is not the problem:
@@ -43,24 +47,30 @@ into a loud error that lists the options.
 
 **What the re-measurement shows.**
 - **Paired by episode, v1.1 wins 5 and loses 0 on seeds 0–1** (`click-link` ×2,
-  `click-tab-2-easy` ×2, `navigate-tree`), and wins 4, loses 1 on seed 2. The wins are exactly
-  the tasks whose targets v1 could not see. Invalid actions drop from 35 % to 7 %.
+  `click-tab-2-easy` ×2, `navigate-tree`), and wins 4, loses 1 on seed 2. Eight of the nine wins
+  are tasks whose targets v1 could not see; the ninth (`use-autocomplete-nodelay`, seed 2) was a
+  v1 `premature_done` and is likely noise. Invalid actions drop from 35 % to 7 % on seeds 0–1 and
+  from 35 % to 16 % on seed 2. `email-inbox-delete` still fails in both versions.
 - **How sure is it?** The unpaired Newcombe 95 % CI of the delta includes zero (seeds 0–1:
-  +10 pp [−7, +27]; seed 2: +12.5 pp [−10, +34]). The paired view is stronger: over all 10
-  episodes where the versions disagree, v1.1 wins 9 (two-sided sign test p ≈ 0.02). One caveat:
-  the failure analysis read the seeds 0–1 runs, so seed 2 is the cleaner check, and on its own
-  it is too small to be conclusive.
+  +10 pp [−7, +27]; seed 2: +12.5 pp [−10, +34]). Paired, v1.1 wins 9 of the 10 episodes where
+  the versions disagree (two-sided sign test p ≈ 0.02), but those 10 episodes come from only 5
+  tasks run at temperature 0 on different seeds, so they are not independent and the effective n
+  is about 5. Treat the p-value as optimistic. The failure analysis also read the seeds 0–1 runs,
+  so seed 2 is the cleaner check, and on its own it is too small to be conclusive.
 - **The one loss** (`enter-text`, seed 2) is not caused by the fix: the model leaked part of its
   JSON into the typed text (`Dannie\nthought": ...`). That is a structured-output failure the
   `text` field doesn't guard against yet.
 - **Kiosk** went from 0/8 to 3/8 (`add-jacket`, `search-boots`, `remove-jacket`). This is
   post hoc: these 8 tasks drove the failure analysis. Two of the five failures are still
   `premature_done` (the 4B model, as its own verifier, accepts `done` too early), plus 2 timeouts
-  and 1 `max_steps`. That run had a CPU capped at 50 % and ~1 GB free RAM.
+  (600 s) and 1 `max_steps`. The timeouts are infrastructure failures that a resumed run would
+  rerun; this run was not resumed, so they count as failures here (3/6 = 50 % [19–81 %] among
+  the episodes that finished). The run had a CPU capped at 50 % and ~1 GB free RAM, so its timings
+  are not comparable to v1's.
 
 **Incomplete.** The ablation without change observation and the Qwen3.5-9B comparison have no
 result yet. Both were cut twice by host memory pressure from other local jobs (v1: 5/24
-episodes, v1.1: 15/24). No claim is derived from the partial runs.
+episodes, v1.1: 15/24, rows in `results/ablation-*`). No claim is derived from the partial runs.
 
 **Not a 1:1 comparison:** a published Qwen3.5-4B score on MiniWoB (61.1 %, arXiv 2604.07776) uses
 BrowserGym's GenericAgent with a 65k-token budget on the full task set. We run a 24-task,
@@ -68,10 +78,14 @@ text-only subset. Don't read 71 % or 81 % as "beats the paper".
 
 
 ## Quickstart
+Requirements: Python ≥ 3.11, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) (tested with
+0.30.5; the structured-output workaround above is version-specific) running locally, and about
+6 GB of free RAM for the 4B model plus Chromium. Run the commands from a source checkout.
 ```bash
 uv sync && uv run playwright install chromium
 ollama pull qwen3.5:4b
 git clone https://github.com/Farama-Foundation/miniwob-plusplus .cache/miniwob-plusplus   # MIT
+git -C .cache/miniwob-plusplus checkout d7bbc1738789                                       # tested commit
 
 uv run pfadfinder run --url "file://$PWD/sites/kiosk/index.html" \
   --goal "Add one Trail Jacket in size M to the cart" --headed
@@ -118,12 +132,11 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
 - **Hygiene:** prompts were developed on dev seeds ≥ 100; reported numbers use seeds 0–1. The kiosk
   tasks were frozen and committed before the first real run. A `code_version` hash over prompts,
   tasks and LLM options keys every result row, and resume never mixes versions. Infrastructure
-  failures (Ollama down, timeouts) are rerun instead of counted.
+  failures (Ollama down, timeouts) are rerun when a run is resumed, never mixed with other versions.
 - **Metrics:** success rate with a Wilson 95 % CI, median steps, seconds per episode, uncached
   prompt tokens, invalid-action rate, truncated model outputs, and a rule-based failure taxonomy
   (`env_fail`, `premature_done`, `invalid_action`, `loop`, `max_steps`, `gave_up`, plus infra
   classes). When a run has several configs, the report adds deltas with a Newcombe 95 % CI.
-  This night produced no completed ablation.
 - **Trace viewer:** `trace.html` is one self-contained file. It shows every episode step by step:
   observation, thought, action, result, change, verifier verdict.
 
@@ -133,19 +146,19 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
 - v1 had 35 % invalid actions on MiniWoB, v1.1 7 % (see Results).
 - n is small (24 tasks × 2 seeds). The CIs say how small, and they describe *these* tasks, not
   browsing in general.
-- The anchor of 61–63 % for Qwen3.5-4B/9B on MiniWoB (arXiv 2604.07776) used BrowserGym's
-  GenericAgent with a 65k-token budget and the full task set, so the comparison is not 1:1.
+- The published MiniWoB anchor (see "Not a 1:1 comparison" under Results) is not comparable 1:1.
 - Not supported: iframes, canvas, drag and drop, file uploads, logins to real sites.
 - Ollama reports prompt tokens without the cached prefix, so token columns are a lower bound.
 
 ## Layout
 `src/pfadfinder/` — `types` (contracts) · `observe` · `actions` · `change` · `llm` · `agent` ·
-`envs/{miniwob,kiosk}` · `eval` · `report` · `cli` · `trace_template.html` ·
+`envs/{miniwob,kiosk}` · `eval` · `report` · `cli` · `demo` · `trace_template.html` ·
 `sites/kiosk/` (shop + `tasks.json`) · `docs/superpowers/specs/` (spec incl. the advisor's
-revision) · `results/` (summaries; traces are git-ignored).
+revision) · `results/` (`summary.md`, `results.jsonl` and the `trace.html` viewer per run; the
+per-episode JSON traces are git-ignored) · `scripts/` (eval sequences, demo recorder).
 
-Built in one night through [agent-factory](https://github.com/sutheimernico/agent-factory): the work moved through a Sonnet
-builder, a Haiku gate auditor in a worktree, a Sonnet reviewer, and an Opus advisor at its
+Built in one night through agent-factory, my role-based Claude Code team (separate repo): the
+work moved through a Sonnet builder, a Haiku gate auditor in a worktree, a Sonnet reviewer, and an Opus advisor at its
 checkpoints.
 
 ## Gate

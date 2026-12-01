@@ -32,8 +32,8 @@ See spec §Acceptance criteria. Status per criterion in §Status.
 - 2026-12-01: text observation, no screenshots (CPU prefill bottleneck).
 - 2026-12-01: Ollama `/api/generate` + ordered schema with maxLength (chat+think=false ignores format in 0.30.5).
 - 2026-12-01: MiniWoB without planner/verifier (advisor: one wrong click ends the episode).
-- 2026-12-01: v1.1 stays a branch until a fresh-seed run compares it against frozen v1 numbers.
-- 2026-12-01 evening: v1.1 merged into `feat/v1` after seed 2 (21/24 vs 18/24) and seeds 0–1 (39/48 vs 34/48).
+- 2026-12-01: v1.1 stayed a branch until a fresh-seed run compared it against frozen v1 numbers;
+  2026-12-01 evening: v1.1 merged into `feat/v1` after seed 2 (21/24 vs 18/24) and seeds 0–1 (39/48 vs 34/48).
 
 ## §Open inputs (Needs Nico)
 - Remote + visibility (GitHub public for the CV?).
