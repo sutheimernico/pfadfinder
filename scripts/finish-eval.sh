@@ -7,14 +7,16 @@
 set -u
 cd "$(dirname "$0")/.."
 
-PHASE="${1:?phase1|phase2}"
+PHASE="${1:?phase1|phase2|all}"
 case "$PHASE" in
   phase1) DEADLINE="03:50" ;;
   phase2) DEADLINE="05:50" ;;
+  all) DEADLINE="now + 6 hours" ;;  # daytime: one pass, no equity-scout night window to avoid
   *) echo "unknown phase $PHASE"; exit 2 ;;
 esac
+END=$(date -d "$DEADLINE" +%s)
 
-left() { echo $(( $(date -d "$DEADLINE" +%s) - $(date +%s) )); }
+left() { echo $(( END - $(date +%s) )); }
 free_gb() { awk '/MemAvailable/ {printf "%d", $2 / 1048576}' /proc/meminfo; }
 
 run() {  # run <min free GB> <eval args...>
@@ -28,7 +30,13 @@ run() {  # run <min free GB> <eval args...>
   timeout --signal=INT --kill-after=60 "$secs" uv run pfadfinder eval "$@"
 }
 
-if [ "$PHASE" = phase1 ]; then
+if [ "$PHASE" = all ]; then
+  run 6 --suite miniwob --seeds 0 1 --model qwen3.5:4b --out results/miniwob-qwen3.5-4b-v1.1
+  run 6 --suite miniwob --seeds 0 --model qwen3.5:4b --no-change --out results/ablation-miniwob-4b-nochange-v1.1
+  ollama stop qwen3.5:4b >/dev/null 2>&1
+  run 9 --suite miniwob --seeds 0 --model qwen3.5:9b --out results/miniwob-qwen3.5-9b-v1.1
+  ollama stop qwen3.5:9b >/dev/null 2>&1
+elif [ "$PHASE" = phase1 ]; then
   run 6 --suite miniwob --seeds 0 1 --model qwen3.5:4b --out results/miniwob-qwen3.5-4b-v1.1
   ollama stop qwen3.5:4b >/dev/null 2>&1
   run 9 --suite miniwob --seeds 0 --model qwen3.5:9b --out results/miniwob-qwen3.5-9b-v1.1

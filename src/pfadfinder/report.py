@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -197,6 +198,14 @@ def _meta(run_name: str, rows: list[dict]) -> dict:
     }
 
 
+_LOCAL_FILE_URL = re.compile(r"file://[^\"\s]*?/(\.cache|sites)/")
+
+
+def redact_local_paths(text: str) -> str:
+    """Trace viewers get published; file:// URLs would leak the local home directory."""
+    return _LOCAL_FILE_URL.sub(r"file://$REPO/\1/", text)
+
+
 def build_trace_html(run_dir: Path, rows: list[dict]) -> str:
     data = []
     labels = label_map(rows)
@@ -207,9 +216,8 @@ def build_trace_html(run_dir: Path, rows: list[dict]) -> str:
         if r.get("trace") and tp.exists():
             item["trace_data"] = json.loads(tp.read_text(encoding="utf-8"))
         data.append(item)
-    payload = json.dumps({"meta": _meta(run_dir.name, rows), "rows": data}, default=str).replace(
-        "<", "\\u003c"
-    )
+    payload = json.dumps({"meta": _meta(run_dir.name, rows), "rows": data}, default=str)
+    payload = redact_local_paths(payload).replace("<", "\\u003c")
     return _TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", payload)
 
 

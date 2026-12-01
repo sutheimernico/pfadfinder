@@ -142,7 +142,7 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
 `sites/kiosk/` (shop + `tasks.json`) · `docs/superpowers/specs/` (spec incl. the advisor's
 revision) · `results/` (summaries; traces are git-ignored).
 
-Built in one night through [agent-factory](../agent-factory): the work moved through a Sonnet
+Built in one night through [agent-factory](https://github.com/sutheimernico/agent-factory): the work moved through a Sonnet
 builder, a Haiku gate auditor in a worktree, a Sonnet reviewer, and an Opus advisor at its
 checkpoints.
 
