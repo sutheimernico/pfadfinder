@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><title>Fixture</title></head>
+<body>
+<h1>Sign up</h1>
+<div id="query">Secret goal text</div>
+<div id="reward-display">Time left 9</div>
+<div id="sync-task-cover"><button id="cover-btn">Cover</button></div>
+<label for="user">Username</label><input id="user" type="text">
+<input id="pw" type="password" placeholder="Password">
+<label><input id="chk" type="checkbox"> Bob</label>
+<label for="size">Size</label>
+<select id="size"><option>S</option><option>M</option><option>L</option></select>
+<button id="go" onclick="document.getElementById('out').textContent='sent ' + document.getElementById('user').value">Submit</button>
+<a href="page2.html">Next page</a>
+<button id="hid1" style="display:none">Hidden display</button>
+<button id="hid2" style="visibility:hidden">Hidden visibility</button>
+<div aria-hidden="true"><button id="hid3">Hidden aria</button></div>
+<p id="out">Welcome message</p>
+<p style="display:none">Invisible text</p>
+</body></html>
