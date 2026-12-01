@@ -19,8 +19,14 @@ END=$(date -d "$DEADLINE" +%s)
 left() { echo $(( END - $(date +%s) )); }
 free_gb() { awk '/MemAvailable/ {printf "%d", $2 / 1048576}' /proc/meminfo; }
 
+unload() {  # `ollama stop` returns before the memory is freed; wait so the RAM floor is real
+  for m in qwen3.5:4b qwen3.5:9b; do ollama stop "$m" >/dev/null 2>&1; done
+  for _ in $(seq 30); do [ "$(ollama ps | wc -l)" -le 1 ] && return; sleep 2; done
+}
+
 run() {  # run <min free GB> <eval args...>
   local need="$1"; shift
+  unload
   local secs; secs=$(left)
   if [ "$secs" -le 120 ]; then echo "=== $(date +%H:%M) deadline $DEADLINE reached, skip: $*"; return; fi
   if [ "$(free_gb)" -lt "$need" ]; then
@@ -33,17 +39,13 @@ run() {  # run <min free GB> <eval args...>
 if [ "$PHASE" = all ]; then
   run 6 --suite miniwob --seeds 0 1 --model qwen3.5:4b --out results/miniwob-qwen3.5-4b-v1.1
   run 6 --suite miniwob --seeds 0 --model qwen3.5:4b --no-change --out results/ablation-miniwob-4b-nochange-v1.1
-  ollama stop qwen3.5:4b >/dev/null 2>&1
   run 9 --suite miniwob --seeds 0 --model qwen3.5:9b --out results/miniwob-qwen3.5-9b-v1.1
-  ollama stop qwen3.5:9b >/dev/null 2>&1
 elif [ "$PHASE" = phase1 ]; then
   run 6 --suite miniwob --seeds 0 1 --model qwen3.5:4b --out results/miniwob-qwen3.5-4b-v1.1
-  ollama stop qwen3.5:4b >/dev/null 2>&1
   run 9 --suite miniwob --seeds 0 --model qwen3.5:9b --out results/miniwob-qwen3.5-9b-v1.1
-  ollama stop qwen3.5:9b >/dev/null 2>&1
 else
   run 9 --suite miniwob --seeds 0 --model qwen3.5:9b --out results/miniwob-qwen3.5-9b-v1.1
-  ollama stop qwen3.5:9b >/dev/null 2>&1
   run 6 --suite miniwob --seeds 0 --model qwen3.5:4b --no-change --out results/ablation-miniwob-4b-nochange-v1.1
 fi
+unload
 echo "=== $(date +%H:%M) $PHASE done"

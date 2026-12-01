@@ -6,63 +6,65 @@ the goal is met. The model is a local Ollama model (Qwen3.5-4B). It runs with no
 and no cloud. Every number below comes from a reproducible offline eval with confidence intervals
 and a failure taxonomy.
 
-## Results (night of 2026-12-01, qwen3.5:4b on a laptop CPU, code `feat/v1`)
+## Results (qwen3.5:4b on a laptop CPU)
 
-| Suite | Episodes | Success [Wilson 95 %] | Median steps | s / episode | s / step |
-|---|---|---|---|---|---|
-| **MiniWoB++ `miniwob-core`** (24 tasks × seeds 0, 1) | 48 | **34 / 48 = 71 % [57–82 %]** | 2 | 56.7 | 16.7 |
-| **`kiosk`**, our multi-step shop (8 tasks, planner + verifier on) | 8 | **0 / 8 = 0 % [0–32 %]** | 7.5 | 259.7 | 27.3 |
-| MiniWoB++ `miniwob-core`, **held-out seed 2** (run 2026-12-01 afternoon) | 24 | **18 / 24 = 75 % [55–88 %]** | 2 | 93.5 | 26.1 |
+| Suite | v1 (night of 2026-12-01) | **v1.1 (current code)** |
+|---|---|---|
+| **MiniWoB++ `miniwob-core`**, 24 tasks × seeds 0, 1 (the reported numbers) | 34 / 48 = 71 % [57–82 %] | **39 / 48 = 81 % [68–90 %]** |
+| MiniWoB++ `miniwob-core`, seed 2 (instances never seen in development) | 18 / 24 = 75 % [55–88 %] | 21 / 24 = 88 % [69–96 %] |
+| invalid actions, share of all steps (seeds 0, 1) | 35 % | **7 %** |
+| `kiosk`, our multi-step shop, 8 tasks (v1.1: post hoc, see below) | 0 / 8 = 0 % [0–32 %] | 3 / 8 = 38 % [14–69 %] |
+| seconds per episode / per step (seeds 0, 1) | 56.7 / 16.7 | 47.1 / 18.2 |
 
-The held-out run used a CPU capped at 50 % and a host short on memory, so its timings are not
-comparable to the night's; success rates are.
+Success rates with a Wilson 95 % CI. Median steps per MiniWoB episode: 2 in both versions.
+
+![Demo: the agent adds a Trail Jacket in size M to the cart in five steps; step 2 clicks the size dropdown, gets an error and selects M in step 3](docs/media/demo-kiosk.gif)
+
+*Real run of v1.1 (`scripts/record_demo.py --task add-jacket`): step 2 clicks the size dropdown,
+gets a loud error from the action layer, and fixes it with a `select` in step 3. Success is read
+from the shop's state, not from the model.*
 
 ![Trace viewer: run header with success rate, Wilson CI and failure taxonomy; every episode step by step](docs/media/trace-viewer.png)
 
-**What the failures say.** MiniWoB failures (14): `invalid_action` 4, `env_fail` 3, `loop` 2,
+### From v1 to v1.1: failure analysis, fix, re-measure
+**What v1's failures said.** MiniWoB failures (14): `invalid_action` 4, `env_fail` 3, `loop` 2,
 `premature_done` 2, `gave_up` 2, `max_steps` 1. 35 % of all actions were invalid. Most came from
 `click-link`, `navigate-tree` and `click-tab-2-easy`: their targets are `<span>`s whose click
 handlers are attached in JavaScript, so they match no interactive selector and **never appeared
 in the observation**. The model could only pick wrong ids. On kiosk, all 8 tasks failed. The
-model clicks a `<select>` instead of using the `select` action. The planner, without seeing the
+model clicked a `<select>` instead of using the `select` action. The planner, without seeing the
 page, planned generic browsing ("open a search engine"). And the verifier accepted a `done`
 while its own reason admitted that a part was missing. The kiosk checker is not the problem:
 `tests/test_kiosk.py` solves all 8 tasks with scripted Playwright sequences.
 
-### v1.1: fixes from that analysis (this branch, `feat/clickable-detection`)
-Four changes: detect JS-handler clickables by their pointer cursor, show the planner the start
-page, make the verifier check every part of the goal, and turn a click on a `<select>` into a loud
-error that lists the options. Evaluated on 2026-12-01 afternoon against the frozen v1 code:
+**The four fixes (v1.1).** Detect JS-handler clickables by their pointer cursor, show the planner
+the start page, make the verifier check every part of the goal, and turn a click on a `<select>`
+into a loud error that lists the options.
 
-| Run | v1 | v1.1 |
-|---|---|---|
-| MiniWoB++ `miniwob-core`, **held-out seed 2** (never used in development) | 18 / 24 = 75 % [55–88 %] | **21 / 24 = 88 % [69–96 %]** |
-| invalid actions (share of all steps) | 35 % | **16 %** |
-| `kiosk`, same 8 tasks (**post hoc**: these tasks drove the failure analysis) | 0 / 8 = 0 % [0–32 %] | 3 / 8 = 38 % [14–69 %] |
+**What the re-measurement shows.**
+- **Paired by episode, v1.1 wins 5 and loses 0 on seeds 0–1** (`click-link` ×2,
+  `click-tab-2-easy` ×2, `navigate-tree`), and wins 4, loses 1 on seed 2. The wins are exactly
+  the tasks whose targets v1 could not see. Invalid actions drop from 35 % to 7 %.
+- **How sure is it?** The unpaired Newcombe 95 % CI of the delta includes zero (seeds 0–1:
+  +10 pp [−7, +27]; seed 2: +12.5 pp [−10, +34]). The paired view is stronger: over all 10
+  episodes where the versions disagree, v1.1 wins 9 (two-sided sign test p ≈ 0.02). One caveat:
+  the failure analysis read the seeds 0–1 runs, so seed 2 is the cleaner check, and on its own
+  it is too small to be conclusive.
+- **The one loss** (`enter-text`, seed 2) is not caused by the fix: the model leaked part of its
+  JSON into the typed text (`Dannie\nthought": ...`). That is a structured-output failure the
+  `text` field doesn't guard against yet.
+- **Kiosk** went from 0/8 to 3/8 (`add-jacket`, `search-boots`, `remove-jacket`). This is
+  post hoc: these 8 tasks drove the failure analysis. Two of the five failures are still
+  `premature_done` (the 4B model, as its own verifier, accepts `done` too early), plus 2 timeouts
+  and 1 `max_steps`. That run had a CPU capped at 50 % and ~1 GB free RAM.
 
-- **What the held-out run shows.** Paired by task, v1.1 wins 4 (`click-link`, `click-tab-2-easy`,
-  `navigate-tree`, `use-autocomplete-nodelay`) and loses 1 (`enter-text`). The three tasks whose
-  targets v1 could not see are exactly the ones the observe fix targets, and all three flipped to
-  one-step successes. The delta of +12.5 pp has a Newcombe 95 % CI of **[−10, +34] pp**, so it is
-  **not statistically significant** at n = 24. Read it as consistent with the diagnosis, not as
-  proof.
-- **The one loss** is not caused by the fix: the model leaked part of its JSON into the typed
-  text (`Dannie\nthought": ...`). That is a structured-output failure, and the `text` field
-  doesn't guard against it yet.
-- **Kiosk** went from 0/8 to 3/8 (`add-jacket`, `search-boots`, `remove-jacket`), but this is not
-  a held-out result. Two of the five failures are still `premature_done`: the 4B model, acting as
-  its own verifier, still accepts a `done` too early. The other three are 2 timeouts (600 s) and
-  1 `max_steps`.
-- **Conditions:** CPU capped at 50 % and a host with ~1 GB free RAM, which crashed one episode
-  (rerun) and likely caused the two kiosk timeouts. Timings are not comparable to the night run.
-
-**Incomplete.** The ablation without change observation (5/24 episodes, cut by a host OOM at 04:02)
-and the Qwen3.5-9B run are still missing. The 9B run needs ~7 GB more free RAM than the host had.
-No claim is derived from the partial ablation.
+**Incomplete.** The ablation without change observation and the Qwen3.5-9B comparison have no
+result yet. Both were cut twice by host memory pressure from other local jobs (v1: 5/24
+episodes, v1.1: 15/24). No claim is derived from the partial runs.
 
 **Not a 1:1 comparison:** a published Qwen3.5-4B score on MiniWoB (61.1 %, arXiv 2604.07776) uses
 BrowserGym's GenericAgent with a 65k-token budget on the full task set. We run a 24-task,
-text-only subset. Don't read 71 % as "beats the paper".
+text-only subset. Don't read 71 % or 81 % as "beats the paper".
 
 
 ## Quickstart
@@ -126,9 +128,9 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
   observation, thought, action, result, change, verifier verdict.
 
 ## Honest limits
-- Planner and verifier on kiosk are a design choice. No measurement shows they help: the kiosk run
-  had both on and scored 0/8.
-- 35 % of MiniWoB actions were invalid (see Results, mostly unobservable targets).
+- Planner and verifier on kiosk are a design choice. No ablation shows they help: both kiosk runs
+  (0/8, then 3/8) had them on, and the verifier still lets premature `done`s through.
+- v1 had 35 % invalid actions on MiniWoB, v1.1 7 % (see Results).
 - n is small (24 tasks × 2 seeds). The CIs say how small, and they describe *these* tasks, not
   browsing in general.
 - The anchor of 61–63 % for Qwen3.5-4B/9B on MiniWoB (arXiv 2604.07776) used BrowserGym's
