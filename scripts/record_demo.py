@@ -53,7 +53,7 @@ def main() -> int:
             result = original_execute(pg, action)
             pg.wait_for_timeout(300)  # let the page settle so the frame shows the effect
             frames.append(pg.screenshot())
-            captions.append(step_caption(len(frames) - 1, action, result.ok))
+            captions.append(step_caption(len(frames) - 1, action, result.ok, result.error))
             return result
 
         agent_mod.execute = recording_execute

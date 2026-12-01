@@ -18,6 +18,9 @@ def test_step_caption_names_action_target_and_result():
     assert step_caption(3, Action("type", 5, "Trail Jacket"), False) == (
         'Step 3 · type [5] "Trail Jacket" · error'
     )
+    assert step_caption(4, Action("click", 5, ""), False, "this is a dropdown") == (
+        "Step 4 · click [5] · error: this is a dropdown"
+    )
 
 
 def test_compose_gif_writes_one_frame_per_step_and_holds_the_last(tmp_path):
