@@ -73,9 +73,30 @@ into a loud error that lists the options.
   the episodes that finished). The run had a CPU capped at 50 % and ~1 GB free RAM, so its timings
   are not comparable to v1's.
 
-**Incomplete.** The ablation without change observation and the Qwen3.5-9B comparison have no
-result yet. Both were cut twice by host memory pressure from other local jobs (v1: 5/24
-episodes, v1.1: 15/24, rows in `results/ablation-*`). No claim is derived from the partial runs.
+### Two design checks (v1.1, MiniWoB core, seed 0, 24 episodes each)
+| Config | Success [Wilson 95 %] | vs. 4B with change observation | invalid actions | s / episode |
+|---|---|---|---|---|
+| **4B, change observation on** (the default) | 20 / 24 = 83 % [64–93 %] | – | 8 % | 49.7 |
+| 4B, change observation **off** (ablation) | 20 / 24 = 83 % [64–93 %] | ±0, identical per task | 7 % | 51.3 |
+| **9B** (Qwen3.5-9B), change observation on | 20 / 24 = 83 % [64–93 %] | ±0 (2 wins, 2 losses) | **0 %** | 82.6 |
+
+- **The change sentence after each action does not pay off here.** With and without it, every
+  task ends the same way. MiniWoB episodes take a median of 2 steps, so there is little history to
+  summarise. Whether it helps on longer multi-page tasks (kiosk) is untested. It stays in because
+  it costs nothing measurable, not because it was shown to help.
+- **A bigger model is not better on this suite.** 9B makes no invalid actions at all, but it wins
+  `click-collapsible-nodelay` and `search-engine` and loses `click-dialog` and `click-dialog-2`.
+  It is 1.7× slower per episode. On a laptop CPU, 4B is the better trade-off for these tasks.
+- Both checks have n = 24 (the 95 % CI of each delta is ±22 pp), so "no difference" means "no
+  difference this eval can see". An earlier partial v1 ablation (`results/ablation-miniwob-4b-nochange`,
+  5/24 episodes) is superseded.
+
+![Live demo on Wikipedia: the agent searches for Osnabrück, opens the article and answers "Lower Saxony"](docs/media/demo-live.gif)
+
+*Illustration, not part of the eval: the same agent on live Wikipedia ("in which German state does
+Osnabrück lie?"). It types the query, picks the suggestion and answers correctly. The donation banner
+in the last frame is Wikipedia's. Live sites change, so this run is not reproducible.*
+
 
 **Not a 1:1 comparison:** a published Qwen3.5-4B score on MiniWoB (61.1 %, arXiv 2604.07776) uses
 BrowserGym's GenericAgent with a 65k-token budget on the full task set. We run a 24-task,
@@ -119,7 +140,7 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
 | Text observation of ~400–1,000 tokens, no screenshots | Measured here: prefill is the CPU bottleneck (qwen2.5:7b ≈ 25 tok/s prefill vs 7 tok/s generation) |
 | Target elements by id, never by pixel coordinates | "Grounding Vocabulary", NeurIPS 2026 ([listing](https://neurips.cc/virtual/2026/158008); summary from the research pass, paper not read in full): switching from ids to coordinates hurts 1.8–7× more than dropping the largest input channel |
 | Lean observation and action space instead of elaborate prompting | AgentOccam ([2410.13825](https://arxiv.org/abs/2410.13825)): +29 % relative on WebArena from shrinking the obs/action space alone |
-| One sentence of "what changed" after each action | Agent-E ([2407.13032](https://arxiv.org/abs/2407.13032)): change observation |
+| One sentence of "what changed" after each action | Agent-E ([2407.13032](https://arxiv.org/abs/2407.13032)): change observation. Our ablation shows no effect on MiniWoB (see Results) |
 | Element shortlist instead of the raw DOM | Mind2Web/MindAct ([2306.06070](https://arxiv.org/abs/2306.06070)) |
 | Success = environment state, not an LLM judge | WebArena ([2307.13854](https://arxiv.org/abs/2307.13854)); AgentRewardBench ([2504.08942](https://arxiv.org/abs/2504.08942)): best judges ≈ 70 % precision |
 | `/api/generate` + schema with properties in a fixed order and `maxLength` | Measured with Ollama 0.30.5: `/api/chat` with `think:false` ignores `format` for qwen3.5 ([ollama#14645](https://github.com/ollama/ollama/issues/14645)); without `maxLength` the model rambles inside `thought` |

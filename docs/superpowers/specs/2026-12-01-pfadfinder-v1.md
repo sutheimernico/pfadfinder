@@ -148,3 +148,6 @@ bugs (mitigate: test early, fallback qwen2.5:7b); MiniWoB timers (EPISODE_MAX_TI
 - Added: demo GIF recorder, trace-viewer path redaction, `scripts/finish-eval.sh`.
 - Still open: ablation (15/24) and 9B, cut by host memory pressure from other local jobs; JSON
   leak into `text` (one case); premature `done` on kiosk.
+- 2026-12-01 evening, completed: ablation without change observation 20/24 = 4B default 20/24
+  (identical per task); Qwen3.5-9B 20/24 (2 wins, 2 losses, 0 % invalid, 1.7× slower). Live
+  Wikipedia demo recorded as an illustration.

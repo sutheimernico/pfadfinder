@@ -82,9 +82,14 @@ footer .in{padding-top:18px;padding-bottom:30px}
     <img src="docs/media/demo-kiosk.gif" alt="The agent adds a Trail Jacket in size M to the cart in five steps" loading="lazy">
     <figcaption>Goal: “Add one Trail Jacket in size M (any colour) to the cart.” · Qwen3.5-4B on CPU · ~3 minutes</figcaption>
   </figure>
+  <figure style="margin-top:14px">
+    <img src="docs/media/demo-live.gif" alt="The agent searches Wikipedia for Osnabrück and answers Lower Saxony" loading="lazy">
+    <figcaption>Live Wikipedia, as an illustration (not part of the eval): “In which German state does Osnabrück lie?” → “Lower Saxony”. The donation banner is Wikipedia's.</figcaption>
+  </figure>
 
   <h2>Every run, every step</h2>
-  <p class="note">Each viewer is one self-contained page: success rate with a Wilson 95 % interval, failure taxonomy, and
+  <p class="note">The last two cards are design checks: dropping the change sentence and doubling the model size
+  both left success unchanged on this suite. Each viewer is one self-contained page: success rate with a Wilson 95 % interval, failure taxonomy, and
   for every episode the observation the model saw, its thought, the action, the result and what changed.</p>
   <div class="grid">
     <a class="card" href="results/miniwob-qwen3.5-4b-v1.1/trace.html"><span class="k">MiniWoB++ core · seeds 0–1</span>
@@ -99,6 +104,10 @@ footer .in{padding-top:18px;padding-bottom:30px}
       <span class="t">v1.1 <span class="tag">post hoc</span></span><span class="r"><b>3 / 8</b> = 38 % [14–69]</span></a>
     <a class="card" href="results/kiosk-qwen3.5-4b/trace.html"><span class="k">Test shop · 8 multi-step tasks</span>
       <span class="t">v1</span><span class="r"><b>0 / 8</b> = 0 % [0–32]</span></a>
+    <a class="card" href="results/ablation-miniwob-4b-nochange-v1.1/trace.html"><span class="k">Design check · seed 0</span>
+      <span class="t">without the “what changed” sentence</span><span class="r"><b>20 / 24</b> = 83 % · no effect</span></a>
+    <a class="card" href="results/miniwob-qwen3.5-9b-v1.1/trace.html"><span class="k">Design check · seed 0</span>
+      <span class="t">Qwen3.5-9B instead of 4B</span><span class="r"><b>20 / 24</b> = 83 % · 1.7× slower</span></a>
   </div>
 
   <h2>Try the shop yourself</h2>
