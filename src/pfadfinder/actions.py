@@ -106,6 +106,13 @@ def execute(page: Page, action: Action) -> ActionResult:
         if kind in _NEEDS_ID:
             loc = page.locator(f'[data-pf="{action.id}"]').first
             if kind == "click":
+                if loc.evaluate("e => e.tagName") == "SELECT":
+                    # Clicking a native <select> does nothing visible in headless Chromium; say so
+                    # loudly so the model switches to the select action instead of looping.
+                    options = loc.evaluate("e => [...e.options].map(o => o.label).slice(0, 12)")
+                    return ActionResult(
+                        False, f"this is a dropdown: use select with one of {options}"
+                    )
                 loc.click(timeout=_TIMEOUT_MS)
             elif kind == "type":
                 try:

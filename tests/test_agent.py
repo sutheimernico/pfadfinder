@@ -177,3 +177,12 @@ def test_stop_when_polled_after_later_actions(page, form_url):
     llm = FakeLLM([act("type", ids["Username"], "ann"), act("click", ids["Submit"]), act("done")])
     ep = Agent(llm, plan=False, verify=False).run(page, "g", stop_when=stop)
     assert ep.outcome == "env_done" and len(ep.steps) == 2 and ep.llm_calls == 2
+
+
+@pytest.mark.browser
+def test_planner_sees_the_start_page(page, form_url):
+    page.goto(form_url)
+    llm = FakeLLM([json.dumps({"subgoals": ["a"]}), act("done"), verdict("accept")])
+    Agent(llm).run(page, "Sign up")
+    planner_prompt = llm.calls[0][1]
+    assert "CURRENT PAGE" in planner_prompt and "Username" in planner_prompt

@@ -31,12 +31,15 @@ Rules:
 - Do not repeat an action that had no effect; try something different.
 - If an earlier step reports an error, fix it instead of repeating it."""
 
-PLANNER_SYSTEM = """You break a browser goal into 2 to 5 short, concrete subgoals, in order. \
-Reply with ONE JSON object: {"subgoals": ["...", "..."]}."""
+PLANNER_SYSTEM = """You break a browser goal into 2 to 5 short, concrete subgoals, in order, \
+using only controls visible on the CURRENT PAGE or reachable from it. A dropdown (combobox) is set \
+with a select action, not by clicking it. Reply with ONE JSON object: {"subgoals": ["...", "..."]}."""
 
 VERIFIER_SYSTEM = """You check whether a browser goal has been reached, using only the final page \
 shown. Reply with ONE JSON object: {"verdict": "accept" or "reject", "reason": "<one short sentence>"}. \
-Reject if the page does not show the goal is done; say what is still missing."""
+Check EVERY part of the goal (item, quantity, size, colour, category, address...). Accept only if \
+the page shows evidence for all of them; if any part is unconfirmed or contradicted, reject and \
+say what is still missing."""
 
 PLAN_SCHEMA = {
     "type": "object",
@@ -117,9 +120,10 @@ class Agent:
         lines.append("Next action (JSON):")
         return "\n".join(lines)
 
-    def _make_plan(self, ep: Episode, goal: str) -> list[str]:
+    def _make_plan(self, ep: Episode, goal: str, rendered: str = "") -> list[str]:
+        prompt = f"GOAL: {goal}" + (f"\n\nCURRENT PAGE:\n{rendered}" if rendered else "")
         try:
-            res = self._call(ep, PLANNER_SYSTEM, f"GOAL: {goal}", PLAN_SCHEMA)
+            res = self._call(ep, PLANNER_SYSTEM, prompt, PLAN_SCHEMA)
         except LLMError as exc:
             ep.meta["plan_error"] = str(exc)
             return []
@@ -167,9 +171,11 @@ class Agent:
     def _loop(
         self, ep: Episode, page: Page, goal: str, stop_when: Callable[[], bool] | None
     ) -> None:
-        if self.plan:
-            ep.plan = self._make_plan(ep, goal)
         obs: Observation = observe(page)
+        if self.plan:
+            # The planner sees the start page; without it a small model plans generic browsing
+            # ("open a search engine") instead of steps on this site.
+            ep.plan = self._make_plan(ep, goal, render(obs))
         hist: list[str] = []
         notes: list[str] = []
         rejections = 0

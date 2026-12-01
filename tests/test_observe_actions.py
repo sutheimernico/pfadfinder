@@ -226,3 +226,14 @@ def test_miniwob_click_link_targets_are_observable(page):
     page.evaluate("Math.seedrandom('100'); core.EPISODE_MAX_TIME=3600000; core.startEpisodeReal();")
     target = page.evaluate("core.getUtterance()").split('"')[1]
     assert any(e.name == target for e in observe(page).elements)
+
+
+@pytest.mark.browser
+def test_click_on_native_select_fails_loudly_with_options(page, form_url):
+    from pfadfinder.actions import execute
+    from pfadfinder.types import Action
+
+    page.goto(form_url)
+    sel = next(e for e in observe(page).elements if e.role == "combobox")
+    res = execute(page, Action("click", sel.id))
+    assert not res.ok and "use select" in res.error and sel.options[0] in res.error
