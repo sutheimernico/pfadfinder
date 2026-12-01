@@ -12,6 +12,10 @@ and a failure taxonomy.
 |---|---|---|---|---|---|
 | **MiniWoB++ `miniwob-core`** (24 tasks × seeds 0, 1) | 48 | **34 / 48 = 71 % [57–82 %]** | 2 | 56.7 | 16.7 |
 | **`kiosk`**, our multi-step shop (8 tasks, planner + verifier on) | 8 | **0 / 8 = 0 % [0–32 %]** | 7.5 | 259.7 | 27.3 |
+| MiniWoB++ `miniwob-core`, **held-out seed 2** (run 2026-12-01 afternoon) | 24 | **18 / 24 = 75 % [55–88 %]** | 2 | 93.5 | 26.1 |
+
+The held-out run used a CPU capped at 50 % and a host short on memory, so its timings are not
+comparable to the night's; success rates are.
 
 ![Trace viewer: run header with success rate, Wilson CI and failure taxonomy; every episode step by step](docs/media/trace-viewer.png)
 
@@ -25,15 +29,15 @@ page, planned generic browsing ("open a search engine"). And the verifier accept
 while its own reason admitted that a part was missing. The kiosk checker is not the problem:
 `tests/test_kiosk.py` solves all 8 tasks with scripted Playwright sequences.
 
-**Fixes from that analysis, not yet evaluated.** Branch `feat/clickable-detection`: detect
-JS-handler clickables by their pointer cursor (the target links and folders become visible), show
-the planner the start page, make the verifier check every part of the goal, and turn a click on a
-`<select>` into a loud error that lists the options. They are unit-tested, but they get no
-results claim until a run on fresh seeds compares them against the frozen v1 numbers.
+**Fixes from that analysis.** Branch `feat/clickable-detection` (v1.1): detect JS-handler
+clickables by their pointer cursor, show the planner the start page, make the verifier check every
+part of the goal, and turn a click on a `<select>` into a loud error that lists the options. On
+held-out seed 2 it scores 21/24 against v1's 18/24; the branch README has the comparison and its
+limits.
 
-**Incomplete.** The night's remaining runs (ablation without change observation, held-out v1 vs
-v1.1 on seed 2, Qwen3.5-9B) were cut at 04:02, when the host ran out of memory because an
-unrelated job started. The ablation got 5/24 episodes. No claim is derived from them.
+**Incomplete.** The ablation without change observation (5/24 episodes, cut by a host OOM at 04:02)
+and the Qwen3.5-9B run are still missing. The 9B run needs ~7 GB more free RAM than the host had.
+No claim is derived from the partial ablation.
 
 **Not a 1:1 comparison:** a published Qwen3.5-4B score on MiniWoB (61.1 %, arXiv 2604.07776) uses
 BrowserGym's GenericAgent with a 65k-token budget on the full task set. We run a 24-task,
