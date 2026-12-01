@@ -11,7 +11,11 @@ dependencies = ["playwright>=1.49", "httpx>=0.27"]
 pfadfinder = "pfadfinder.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = [
+    "pillow>=13.0.0",
+    "pytest>=8",
+    "ruff>=0.6",
+]
 
 [build-system]
 requires = ["hatchling"]
