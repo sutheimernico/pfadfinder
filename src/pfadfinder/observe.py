@@ -74,7 +74,22 @@ _JS = """
 
   const elements = [];
   let omitted = 0;
-  for (const el of document.querySelectorAll(INTERACTIVE)) {
+  // Elements whose click handler is attached in JS (e.g. <span class="link">) match no
+  // selector; their pointer cursor is the only signal. Keep the topmost pointer element only.
+  const candidates = new Set(document.querySelectorAll(INTERACTIVE));
+  const all = document.body ? document.body.getElementsByTagName('*') : [];
+  for (let i = 0; i < all.length && i < 4000; i++) {
+    const el = all[i];
+    if (candidates.has(el) || el.closest(INTERACTIVE)) continue;
+    if (getComputedStyle(el).cursor !== 'pointer') continue;
+    const parent = el.parentElement;
+    if (parent && getComputedStyle(parent).cursor === 'pointer') continue;
+    el.setAttribute('data-pf-clickable', '1');
+    candidates.add(el);
+  }
+  const ordered = [...candidates].sort((a, b) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  for (const el of ordered) {
     if (exclude && el.closest(exclude)) continue;
     if (el.tagName === 'OPTION' || el.tagName === 'OPTGROUP') continue;
     if (el.hasAttribute('tabindex') && parseInt(el.getAttribute('tabindex'), 10) < 0 &&

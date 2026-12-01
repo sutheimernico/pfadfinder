@@ -194,3 +194,35 @@ def test_select_matches_whitespace_normalised_label(page):
     assert page.eval_on_selector("#s", "e => e.selectedIndex") == 1
     assert execute(page, Action("select", sid, "Small")).ok
     assert not execute(page, Action("select", sid, "Huge")).ok
+
+
+@pytest.mark.browser
+def test_js_handler_elements_found_via_pointer_cursor(page):
+    from pathlib import Path
+
+    from pfadfinder.actions import execute
+    from pfadfinder.types import Action
+
+    page.goto((Path(__file__).parent / "fixtures" / "js_clickable.html").as_uri())
+    obs = observe(page)
+    names = [(e.role, e.name) for e in obs.elements]
+    assert ("clickable", "alpha") in names and ("clickable", "beta") in names
+    assert not any(n == "plain text" for _, n in names)
+    # the pointer span inside the button is not listed separately; the button is
+    assert sum(1 for _, n in names if "inner" in n) == 1
+    beta = next(e for e in obs.elements if e.name == "beta")
+    assert execute(page, Action("click", beta.id)).ok
+    assert page.inner_text("#out") == "picked beta"
+
+
+@pytest.mark.browser
+def test_miniwob_click_link_targets_are_observable(page):
+    from pathlib import Path
+
+    root = Path(".cache/miniwob-plusplus/miniwob/html/miniwob/click-link.html").resolve()
+    if not root.exists():
+        pytest.skip("MiniWoB++ not cached")
+    page.goto(root.as_uri())
+    page.evaluate("Math.seedrandom('100'); core.EPISODE_MAX_TIME=3600000; core.startEpisodeReal();")
+    target = page.evaluate("core.getUtterance()").split('"')[1]
+    assert any(e.name == target for e in observe(page).elements)

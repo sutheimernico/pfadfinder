@@ -1,0 +1,11 @@
+<!doctype html><html><body>
+<p>Pick one: <span class="lnk" style="cursor:pointer;color:blue">alpha</span>
+  <span class="lnk" style="cursor:pointer;color:blue"><b>beta</b></span>
+  <span>plain text</span></p>
+<button style="cursor:pointer"><span style="cursor:pointer">inner</span> Go</button>
+<div id="out"></div>
+<script>
+document.querySelectorAll('.lnk').forEach(el => el.addEventListener('click',
+  () => { document.getElementById('out').textContent = 'picked ' + el.textContent; }));
+</script>
+</body></html>
