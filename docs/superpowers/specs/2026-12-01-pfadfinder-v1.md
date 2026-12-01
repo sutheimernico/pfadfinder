@@ -129,3 +129,14 @@ bugs (mitigate: test early, fallback qwen2.5:7b); MiniWoB timers (EPISODE_MAX_TI
   1 seed. Ablations only if time remains, reported as underpowered (n=24, CI ≈ ±20 pp).
 - Hygiene: prompt tuning only on dev seeds ≥ 100; reported numbers on seeds 0–1; kiosk tasks are
   frozen (committed) before the first real run. The 61 % anchor is cited with its disclaimer.
+
+## Outcome (2026-12-01 night run)
+- Built: all modules of the spec + trace viewer polish; 81 tests on `feat/v1`.
+- Process: advisor REVISE before plan (scope/budget), Haiku auditor (4 findings), Sonnet reviewer
+  (3 blockers → eval stopped after 4 episodes and restarted on fixed code), advisor REVISE before
+  done (README framing).
+- Results: MiniWoB-core 34/48 = 71 % [57–82]; kiosk 0/8. Acceptance criterion 6 partly met:
+  ablations not completed (host OOM at 04:02 killed the run).
+- Deviations: `/api/generate` instead of `/api/chat` (Ollama bug); `code_version` resume keys,
+  infra-failure reruns, deadline-aware LLM calls added after review.
+- Open: v1.1 fixes (`feat/clickable-detection`) unevaluated; held-out run, ablation, 9B comparison.
