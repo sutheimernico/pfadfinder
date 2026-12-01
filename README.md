@@ -29,11 +29,32 @@ page, planned generic browsing ("open a search engine"). And the verifier accept
 while its own reason admitted that a part was missing. The kiosk checker is not the problem:
 `tests/test_kiosk.py` solves all 8 tasks with scripted Playwright sequences.
 
-**Fixes from that analysis.** Branch `feat/clickable-detection` (v1.1): detect JS-handler
-clickables by their pointer cursor, show the planner the start page, make the verifier check every
-part of the goal, and turn a click on a `<select>` into a loud error that lists the options. On
-held-out seed 2 it scores 21/24 against v1's 18/24; the branch README has the comparison and its
-limits.
+### v1.1: fixes from that analysis (this branch, `feat/clickable-detection`)
+Four changes: detect JS-handler clickables by their pointer cursor, show the planner the start
+page, make the verifier check every part of the goal, and turn a click on a `<select>` into a loud
+error that lists the options. Evaluated on 2026-12-01 afternoon against the frozen v1 code:
+
+| Run | v1 | v1.1 |
+|---|---|---|
+| MiniWoB++ `miniwob-core`, **held-out seed 2** (never used in development) | 18 / 24 = 75 % [55–88 %] | **21 / 24 = 88 % [69–96 %]** |
+| invalid actions (share of all steps) | 35 % | **16 %** |
+| `kiosk`, same 8 tasks (**post hoc**: these tasks drove the failure analysis) | 0 / 8 = 0 % [0–32 %] | 3 / 8 = 38 % [14–69 %] |
+
+- **What the held-out run shows.** Paired by task, v1.1 wins 4 (`click-link`, `click-tab-2-easy`,
+  `navigate-tree`, `use-autocomplete-nodelay`) and loses 1 (`enter-text`). The three tasks whose
+  targets v1 could not see are exactly the ones the observe fix targets, and all three flipped to
+  one-step successes. The delta of +12.5 pp has a Newcombe 95 % CI of **[−10, +34] pp**, so it is
+  **not statistically significant** at n = 24. Read it as consistent with the diagnosis, not as
+  proof.
+- **The one loss** is not caused by the fix: the model leaked part of its JSON into the typed
+  text (`Dannie\nthought": ...`). That is a structured-output failure, and the `text` field
+  doesn't guard against it yet.
+- **Kiosk** went from 0/8 to 3/8 (`add-jacket`, `search-boots`, `remove-jacket`), but this is not
+  a held-out result. Two of the five failures are still `premature_done`: the 4B model, acting as
+  its own verifier, still accepts a `done` too early. The other three are 2 timeouts (600 s) and
+  1 `max_steps`.
+- **Conditions:** CPU capped at 50 % and a host with ~1 GB free RAM, which crashed one episode
+  (rerun) and likely caused the two kiosk timeouts. Timings are not comparable to the night run.
 
 **Incomplete.** The ablation without change observation (5/24 episodes, cut by a host OOM at 04:02)
 and the Qwen3.5-9B run are still missing. The 9B run needs ~7 GB more free RAM than the host had.
