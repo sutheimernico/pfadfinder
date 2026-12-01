@@ -17,11 +17,13 @@ with sync_playwright() as p:
     for task in tasks:
         page = browser.new_page()
         page.goto(f"file://{ROOT}/{task}.html")
-        page.evaluate("Math.seedrandom('100'); core.EPISODE_MAX_TIME=3600000; core.startEpisodeReal();")
+        page.evaluate(
+            "Math.seedrandom('100'); core.EPISODE_MAX_TIME=3600000; core.startEpisodeReal();"
+        )
         goal = page.evaluate("core.getUtterance()")
         t = time.time()
         ep = Agent(OllamaLLM(model), plan=False, verify=False).run(
-            page, goal, stop_when=lambda: page.evaluate("WOB_DONE_GLOBAL"))
+            page, goal, stop_when=lambda pg=page: pg.evaluate("WOB_DONE_GLOBAL"))
         reward = page.evaluate("WOB_RAW_REWARD_GLOBAL")
         print(f"{task}: outcome={ep.outcome} reward={reward} steps={len(ep.steps)} "
               f"{time.time()-t:.1f}s calls={ep.llm_calls} ptok={ep.prompt_tokens} "

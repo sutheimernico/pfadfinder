@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
 from .types import Action, ActionResult, Observation
@@ -53,7 +54,7 @@ def parse_action(raw: str, obs: Observation) -> Action:
     data = _extract_json(raw)
     kind = data.get("kind")
     if kind not in KINDS:
-        raise InvalidAction(f'unknown kind {kind!r}; use one of {", ".join(KINDS)}')
+        raise InvalidAction(f"unknown kind {kind!r}; use one of {', '.join(KINDS)}")
     raw_id = data.get("id")
     action_id: int | None = None
     if raw_id is not None:
@@ -87,7 +88,7 @@ def execute(page: Page, action: Action) -> ActionResult:
             elif kind == "type":
                 try:
                     loc.fill(action.text, timeout=_TIMEOUT_MS)
-                except Exception:
+                except PlaywrightError:  # not fillable (e.g. contenteditable): type keys
                     loc.click(timeout=_TIMEOUT_MS)
                     page.keyboard.type(action.text)
             else:

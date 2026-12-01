@@ -7,6 +7,7 @@ import json
 import time
 from collections.abc import Callable
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
 from .actions import InvalidAction, action_schema, execute, parse_action
@@ -130,15 +131,19 @@ class Agent:
         prompt += f"\n\n{rendered}\n\nIs the goal reached? (JSON)"
         res = self._call(ep, VERIFIER_SYSTEM, prompt, VERIFY_SCHEMA)
         data = _loads(res.text)
-        accepted = str(data.get("verdict", "accept")).lower() != "reject"
+        if "verdict" not in data:
+            # An unreadable verdict is not a pass; it counts as a rejection (capped by
+            # max_rejections), so the episode cannot be "verified" by a parse failure.
+            return False, "verifier output unparseable"
+        accepted = str(data["verdict"]).lower() != "reject"
         return accepted, str(data.get("reason") or "")[:200]
 
-    def run(
-        self, page: Page, goal: str, stop_when: Callable[[], bool] | None = None
-    ) -> Episode:
+    def run(self, page: Page, goal: str, stop_when: Callable[[], bool] | None = None) -> Episode:
         ep = Episode(goal=goal)
         ep.meta.update(
-            max_steps=self.max_steps, plan=self.plan, change_obs=self.change_obs,
+            max_steps=self.max_steps,
+            plan=self.plan,
+            change_obs=self.change_obs,
             verify=self.verify,
         )
         t0 = time.monotonic()
@@ -147,9 +152,12 @@ class Agent:
         except LLMError as exc:
             ep.outcome = "error"
             ep.meta.update(error=str(exc), error_kind="llm")
-        except Exception as exc:  # noqa: BLE001 - env/page failure must not kill an eval suite
+        except PlaywrightError as exc:
             ep.outcome = "error"
             ep.meta.update(error=f"{type(exc).__name__}: {exc}"[:300], error_kind="env")
+        except Exception as exc:  # noqa: BLE001 - one buggy episode must not kill an eval suite
+            ep.outcome = "error"
+            ep.meta.update(error=f"{type(exc).__name__}: {exc}"[:300], error_kind="agent")
         ep.seconds = time.monotonic() - t0
         return ep
 
@@ -172,8 +180,12 @@ class Agent:
             notes = []
             res = self._call(ep, SYSTEM_PROMPT, prompt, action_schema(obs))
             step = Step(
-                index=index, observation=rendered, action=None, result=None,
-                raw=res.text, llm_seconds=res.seconds,
+                index=index,
+                observation=rendered,
+                action=None,
+                result=None,
+                raw=res.text,
+                llm_seconds=res.seconds,
             )
             ep.steps.append(step)
             try:

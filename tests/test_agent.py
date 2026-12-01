@@ -149,3 +149,28 @@ def test_miniwob_click_button(page):
     assert ep.outcome == "env_done"
     assert page.evaluate("WOB_RAW_REWARD_GLOBAL") > 0
     assert "Click on" not in llm.calls[0][1]
+
+
+@pytest.mark.browser
+def test_unparseable_verifier_counts_as_rejection(page, form_url):
+    page.goto(form_url)
+    llm = FakeLLM([act("done"), "not json at all", act("done"), verdict("accept")])
+    ep = Agent(llm, plan=False).run(page, "g")
+    assert ep.outcome == "done" and ep.verifier_rejections == 1
+    assert "unparseable" in ep.steps[0].note
+
+
+@pytest.mark.browser
+def test_stop_when_polled_after_later_actions(page, form_url):
+    page.goto(form_url)
+    ids = ids_of(page)
+    calls = {"n": 0}
+
+    def stop():
+        calls["n"] += 1
+        return calls["n"] >= 2  # environment ends after the second action
+
+    llm = FakeLLM([act("type", ids["Username"], "ann"), act("click", ids["Submit"]),
+                   act("done")])
+    ep = Agent(llm, plan=False, verify=False).run(page, "g", stop_when=stop)
+    assert ep.outcome == "env_done" and len(ep.steps) == 2 and ep.llm_calls == 2
