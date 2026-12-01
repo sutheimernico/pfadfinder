@@ -91,6 +91,22 @@ def build_summary(rows: list[dict], title: str = "pfadfinder run") -> str:
 _TEMPLATE = Path(__file__).with_name("trace_template.html")
 
 
+def _meta(run_name: str, rows: list[dict]) -> dict:
+    """Header data for the viewer: overall headline plus one entry per configuration."""
+    keys = list(dict.fromkeys(config_key(r["config"]) for r in rows))
+    configs = []
+    for k in keys:
+        grp = [r for r in rows if config_key(r["config"]) == k]
+        configs.append({"label": config_label(grp[0]["config"]), "config": grp[0]["config"]}
+                       | summarize(grp))  # fmt: skip
+    return {
+        "run": run_name,
+        "overall": summarize(rows),
+        "configs": configs,
+        "failure_classes": list(FAILURE_CLASSES),
+    }
+
+
 def build_trace_html(run_dir: Path, rows: list[dict]) -> str:
     data = []
     for r in rows:
@@ -100,7 +116,9 @@ def build_trace_html(run_dir: Path, rows: list[dict]) -> str:
         if r.get("trace") and tp.exists():
             item["trace_data"] = json.loads(tp.read_text(encoding="utf-8"))
         data.append(item)
-    payload = json.dumps(data, default=str).replace("<", "\\u003c")
+    payload = json.dumps({"meta": _meta(run_dir.name, rows), "rows": data}, default=str).replace(
+        "<", "\\u003c"
+    )
     return _TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", payload)
 
 

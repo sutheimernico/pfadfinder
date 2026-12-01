@@ -2,31 +2,96 @@
 <html lang="en"><head><meta charset="utf-8"><title>pfadfinder traces</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{--ink:#1d2433;--muted:#5c6578;--line:#dfe3ea;--bg:#f6f7f9;--ok:#067647;--bad:#b42318;--acc:#1f6feb}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;height:100vh}
-#side{width:340px;border-right:1px solid var(--line);background:#fff;display:flex;flex-direction:column}
+:root{--forest:#1f4d3a;--forest-2:#2f6b52;--forest-tint:#e4ede6;--paper:#f7f5ef;--card:#fffdf8;--line:#e2ddcf;
+--ink:#26302a;--muted:#6b6f63;--ochre:#c8892b;--ochre-tint:#f8ecd4;--bad:#b3362b;--bad-tint:#f8e4e0;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper);
+display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+header{background:var(--forest);color:#f3efe3;padding:12px 20px 12px;border-bottom:3px solid var(--ochre);flex:none}
+.hrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+.brand{font-size:19px;font-weight:700;letter-spacing:.02em}
+.brand i{font-style:normal;color:var(--ochre)}
+.run{opacity:.85}.run b{font-weight:600}
+.sub{opacity:.7;font-size:12px;margin-top:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:10px;align-items:flex-end}
+.stat .v{font-size:22px;font-weight:700;line-height:1.1}.stat .v small{font-size:13px;font-weight:500;opacity:.8}
+.stat .l{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.stat.main .v{color:#ffd78a}
+.tax{flex:1;min-width:220px;max-width:520px}
+.taxbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.14);margin-top:4px}
+.taxbar span{display:block;min-width:3px}
+.taxleg{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px;font-size:12px}
+.taxleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.cfgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cfg{background:rgba(255,255,255,.1);border-radius:12px;padding:1px 10px;font-size:12px}
+.cfg b{color:#ffd78a;font-weight:600}
+.wrap{flex:1;display:flex;min-height:0}
+#side{width:340px;flex:none;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;min-height:0}
 #filters{padding:10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
-select,input{font:inherit;padding:5px;border:1px solid var(--line);border-radius:4px}
+#filters .r{display:flex;gap:6px}#filters select{flex:1;min-width:0}
+select{font:inherit;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+select:focus-visible,.ep:focus-visible,summary:focus-visible{outline:2px solid var(--ochre);outline-offset:1px}
 #list{overflow:auto;flex:1}
-.ep{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
-.ep:hover,.ep.sel{background:#eef3ff}.ep .t{font-weight:600}
-.badge{display:inline-block;padding:0 6px;border-radius:9px;font-size:12px;color:#fff;background:var(--bad)}
-.badge.ok{background:var(--ok)}.muted{color:var(--muted);font-size:12px}
-#main{flex:1;overflow:auto;padding:18px 24px}
-.step{background:#fff;border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:10px 14px}
-.step h3{margin:0 0 6px;font-size:14px}.k{color:var(--muted);display:inline-block;min-width:76px}
-.bad{color:var(--bad)}pre{background:#f0f2f6;padding:8px;border-radius:6px;overflow:auto;white-space:pre-wrap;margin:6px 0 0;font-size:12px}
-summary{cursor:pointer;color:var(--acc)}ol{margin:4px 0 12px;padding-left:20px}
-@media(max-width:700px){body{flex-direction:column;height:auto}#side{width:auto;max-height:40vh}}
+.ep{padding:8px 12px 8px 10px;border-bottom:1px solid var(--line);cursor:pointer;border-left:4px solid transparent}
+.ep:hover{background:var(--forest-tint)}
+.ep.sel{background:var(--ochre-tint);border-left-color:var(--ochre)}
+.ep .t{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.ep .t span:last-child{font-weight:400;color:var(--muted);font-size:12px}
+.badge{display:inline-block;padding:0 7px;border-radius:9px;font-size:12px;color:#fff;background:var(--bad)}
+.badge.ok{background:var(--forest)}
+.muted{color:var(--muted);font-size:12px}
+#main{flex:1;overflow:auto;padding:20px 28px 40px;min-width:0}
+.det{max-width:860px}
+.det h2{margin:0 0 2px;font-size:20px;color:var(--forest)}
+.goal{margin:8px 0 10px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--forest);border-radius:6px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:12px;margin-bottom:6px}
+.meta b{color:var(--ink);font-weight:600}
+.err{color:var(--bad);background:var(--bad-tint);padding:6px 10px;border-radius:6px;margin:6px 0}
+h3.sec{margin:20px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--forest)}
+.plan{margin:0;padding:8px 12px 8px 32px;background:var(--forest-tint);border-radius:6px}
+.tl{position:relative;margin:6px 0 0;padding:0}
+.tl:before{content:"";position:absolute;left:15px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.step{position:relative;padding:0 0 14px 44px}
+.dot{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--forest);color:#fff;
+display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border:3px solid var(--paper)}
+.step.bad .dot{background:var(--bad)}
+.thought{color:var(--ink);margin:0 0 5px}
+.arow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:13px;background:var(--forest-tint);color:var(--forest);border:1px solid #c9d9ce;
+padding:1px 9px;border-radius:6px;word-break:break-word}
+.chip.bad{background:var(--bad-tint);color:var(--bad);border-color:#ecc3bc}
+.res{font-size:12px;font-weight:600;color:var(--forest)}.res.bad{color:var(--bad)}
+.sec-t{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.change{margin:4px 0 0;color:var(--muted)}
+.note{margin:5px 0 0;padding:3px 10px;background:var(--ochre-tint);border-left:3px solid var(--ochre);border-radius:4px;font-size:13px}
+details{margin-top:5px}
+summary{cursor:pointer;color:var(--forest-2);font-size:12px;width:max-content}
+pre{background:#efece1;padding:8px 10px;border-radius:6px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:4px 0 0;font:12px/1.45 var(--mono)}
+.final{margin-top:6px;padding:10px 14px;border-radius:8px;background:var(--forest-tint);border:1px solid #c9d9ce;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.final.bad{background:var(--bad-tint);border-color:#ecc3bc}
+.final b{font-size:15px}
+@media(max-width:760px){
+body{height:auto;display:block}html,body{height:auto}
+header{padding:10px 16px}.stats{gap:8px 20px}.stat .v{font-size:19px}
+.wrap{display:block}
+#side{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:34vh}
+#main{padding:16px 16px 32px;overflow:visible}
+}
 </style></head><body>
+<header id="hdr"></header>
+<div class="wrap">
 <div id="side"><div id="filters">
-<select id="f-outcome"><option value="">all outcomes</option></select>
-<select id="f-task"><option value="">all tasks</option></select>
+<div class="r"><select id="f-outcome" aria-label="Outcome"><option value="">all outcomes</option></select>
+<select id="f-task" aria-label="Task"><option value="">all tasks</option></select></div>
 <span class="muted" id="count"></span></div><div id="list"></div></div>
 <div id="main"><p class="muted">Select an episode on the left.</p></div>
+</div>
 <script type="application/json" id="data">__DATA__</script>
 <script>
-const DATA = JSON.parse(document.getElementById('data').textContent);
+const PAYLOAD = JSON.parse(document.getElementById('data').textContent);
+const META = PAYLOAD.meta, DATA = PAYLOAD.rows;
 const $ = (id) => document.getElementById(id);
 function el(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -34,56 +99,133 @@ function el(tag, props, ...kids) {
   for (const k of kids) e.append(k);
   return e;
 }
-function kv(k, v, cls) { const d = el('div'); d.append(el('span', {className: 'k', textContent: k}), el('span', {className: cls || '', textContent: v})); return d; }
+const pct = (x) => Math.round(100 * x) + '%';
 const outcomeOf = (r) => r.success ? 'success' : (r.failure_class || r.outcome);
+const FC_COLORS = ['#b3362b', '#d0634f', '#8f2a22', '#e08e6f', '#7a3b2e', '#c8892b', '#a35a3c', '#d9a28b', '#6b2f2f', '#9c6b5b'];
+const fcColor = (c) => FC_COLORS[Math.max(0, META.failure_classes.indexOf(c)) % FC_COLORS.length];
+
+function stat(label, value, small, main) {
+  const v = el('div', {className: 'v', textContent: value});
+  if (small) v.append(el('small', {textContent: ' ' + small}));
+  return el('div', {className: 'stat' + (main ? ' main' : '')}, v, el('div', {className: 'l', textContent: label}));
+}
+function renderHeader() {
+  const o = META.overall, h = $('hdr');
+  const models = [...new Set(META.configs.map(c => c.config.model).filter(Boolean))].join(', ');
+  const first = META.configs[0] ? META.configs[0].config : {};
+  const hr = el('div', {className: 'hrow'},
+    el('span', {className: 'brand', innerHTML: 'pfad<i>finder</i>'}),
+    el('span', {className: 'run'}, 'run ', el('b', {textContent: META.run})));
+  h.append(hr);
+  const bits = [];
+  if (models) bits.push(models);
+  if (META.configs.length === 1) {
+    for (const k of ['plan', 'change_obs', 'verify']) if (k in first) bits.push(k + '=' + (first[k] ? 'on' : 'off'));
+    if (first.max_steps) bits.push('max ' + first.max_steps + ' steps');
+    if (first.history != null) bits.push('history ' + first.history);
+  } else bits.push(META.configs.length + ' configurations');
+  h.append(el('div', {className: 'sub', textContent: bits.join(' / ')}));
+  const st = el('div', {className: 'stats'});
+  st.append(stat('success', o.successes + '/' + o.n, pct(o.rate) + ' [' + pct(o.ci_low) + '-' + pct(o.ci_high) + '] Wilson 95%', true),
+    stat('median steps', String(o.median_steps)), stat('mean s/episode', o.mean_seconds.toFixed(1)));
+  const fails = META.failure_classes.filter(c => o.failures[c]);
+  const nf = Object.values(o.failures).reduce((a, b) => a + b, 0);
+  const tax = el('div', {className: 'tax'}, el('div', {className: 'stat'}, el('div', {className: 'l', textContent: 'failure taxonomy'})));
+  if (nf) {
+    const bar = el('div', {className: 'taxbar'}), leg = el('div', {className: 'taxleg'});
+    fails.forEach(c => {
+      bar.append(el('span', {style: 'flex:' + o.failures[c] + ';background:' + fcColor(c), title: c + ': ' + o.failures[c]}));
+      const i = el('i'); i.style.background = fcColor(c);
+      leg.append(el('span', {}, i, c + ' ' + o.failures[c]));
+    });
+    tax.append(bar, leg);
+  } else tax.append(el('div', {className: 'sub', textContent: 'no failures'}));
+  st.append(tax);
+  h.append(st);
+  if (META.configs.length > 1) {
+    const c = el('div', {className: 'cfgs'});
+    META.configs.forEach(x => c.append(el('span', {className: 'cfg'}, x.label + ' ', el('b', {textContent: x.successes + '/' + x.n + ' ' + pct(x.rate)}))));
+    h.append(c);
+  }
+}
+
 const opt = (sel, vals) => [...new Set(vals)].sort().forEach(v => sel.append(el('option', {value: v, textContent: v})));
 opt($('f-outcome'), DATA.map(outcomeOf));
 opt($('f-task'), DATA.map(r => r.task));
+
+let selected = null;
+function select(d, r, scroll) {
+  if (selected) selected.classList.remove('sel');
+  selected = d; d.classList.add('sel');
+  show(r);
+  if (scroll && window.matchMedia('(max-width:760px)').matches) $('main').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
 function renderList() {
   const fo = $('f-outcome').value, ft = $('f-task').value, list = $('list');
-  list.replaceChildren();
-  let n = 0;
-  DATA.forEach((r, i) => {
+  list.replaceChildren(); selected = null;
+  let n = 0, firstEl = null, firstRow = null;
+  DATA.forEach((r) => {
     if ((fo && outcomeOf(r) !== fo) || (ft && r.task !== ft)) return;
     n++;
-    const d = el('div', {className: 'ep'});
-    d.append(el('div', {className: 't', textContent: r.task + ' (seed ' + r.seed + ')'}),
+    const d = el('div', {className: 'ep', tabIndex: 0});
+    d.append(el('div', {className: 't'}, el('span', {textContent: r.task + ' #' + r.seed}), el('span', {textContent: r.steps + ' steps, ' + r.seconds + ' s'})),
       el('span', {className: 'badge' + (r.success ? ' ok' : ''), textContent: outcomeOf(r)}),
-      el('span', {className: 'muted', textContent: ' ' + r.steps + ' steps, ' + r.seconds + ' s - ' + r.label}));
-    d.onclick = () => { document.querySelectorAll('.ep.sel').forEach(x => x.classList.remove('sel')); d.classList.add('sel'); show(r); };
+      el('span', {className: 'muted', textContent: ' ' + r.label}));
+    d.onclick = () => select(d, r, true);
+    d.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(d, r, true); } };
     list.append(d);
+    if (!firstEl) { firstEl = d; firstRow = r; }
   });
   $('count').textContent = n + ' of ' + DATA.length + ' episodes';
+  if (firstEl) select(firstEl, firstRow, false);
+  else $('main').replaceChildren(el('p', {className: 'muted', textContent: 'No episodes match these filters.'}));
+}
+function actionText(a) {
+  return a.kind + (a.id != null ? ' [' + a.id + ']' : '') + (a.text ? ' "' + a.text + '"' : '');
 }
 function show(r) {
-  const m = $('main'); m.replaceChildren();
+  const m = $('main'); m.scrollTop = 0; m.replaceChildren();
   const ep = r.trace_data && r.trace_data.episode;
-  m.append(el('h2', {textContent: r.task + ' (seed ' + r.seed + ') - ' + outcomeOf(r)}));
-  m.append(kv('Config', r.label), kv('Goal', ep ? ep.goal : ''));
-  m.append(kv('Stats', r.steps + ' steps, ' + r.seconds + ' s, ' + r.llm_calls + ' LLM calls, ' + r.prompt_tokens + '+' + r.completion_tokens + ' tokens, ' + r.invalid_actions + ' invalid, ' + r.verifier_rejections + ' verifier rejections'));
-  if (r.error) m.append(kv('Error', r.error, 'bad'));
-  if (!ep) { m.append(el('p', {className: 'muted', textContent: 'Trace file missing.'})); return; }
+  const det = el('div', {className: 'det'}); m.append(det);
+  det.append(el('h2', {textContent: r.task + ' #' + r.seed}),
+    el('div', {className: 'meta'}, ...[['config', r.label], ['steps', r.steps], ['time', r.seconds + ' s'], ['LLM calls', r.llm_calls],
+      ['tokens', r.prompt_tokens + '+' + r.completion_tokens], ['invalid', r.invalid_actions], ['verifier rejections', r.verifier_rejections]]
+      .map(([k, v]) => el('span', {}, k + ' ', el('b', {textContent: String(v)})))));
+  if (ep && ep.goal) det.append(el('div', {className: 'goal', textContent: ep.goal}));
+  if (r.error) det.append(el('div', {className: 'err', textContent: 'Error: ' + r.error}));
+  if (!ep) { det.append(el('p', {className: 'muted', textContent: 'Trace file missing.'})); return; }
   if (ep.plan && ep.plan.length) {
-    m.append(el('h3', {textContent: 'Plan'}));
-    const ol = el('ol'); ep.plan.forEach(p => ol.append(el('li', {textContent: p}))); m.append(ol);
+    det.append(el('h3', {className: 'sec', textContent: 'Plan'}));
+    const ol = el('ol', {className: 'plan'}); ep.plan.forEach(p => ol.append(el('li', {textContent: p}))); det.append(ol);
   }
-  if (ep.answer) m.append(kv('Answer', ep.answer));
+  det.append(el('h3', {className: 'sec', textContent: 'Steps'}));
+  const tl = el('div', {className: 'tl'});
   ep.steps.forEach(s => {
-    const box = el('div', {className: 'step'});
-    box.append(el('h3', {textContent: 'Step ' + s.index}));
-    const a = s.action;
-    box.append(kv('Thought', a ? a.thought : '(no valid action)'));
-    box.append(kv('Action', a ? a.kind + (a.id != null ? ' [' + a.id + ']' : '') + (a.text ? ' "' + a.text + '"' : '') : 'invalid', a ? '' : 'bad'));
-    if (s.result) box.append(kv('Result', s.result.ok ? 'ok' : 'failed: ' + s.result.error, s.result.ok ? '' : 'bad'));
-    if (s.change) box.append(kv('Change', s.change));
-    if (s.note) box.append(kv('Notes', s.note));
-    if (s.llm_seconds) box.append(kv('LLM time', s.llm_seconds.toFixed(1) + ' s'));
+    const a = s.action, failed = !a || (s.result && !s.result.ok);
+    const box = el('div', {className: 'step' + (failed ? ' bad' : '')});
+    box.append(el('div', {className: 'dot', textContent: String(s.index)}));
+    if (a && a.thought) box.append(el('p', {className: 'thought', textContent: a.thought}));
+    const row = el('div', {className: 'arow'});
+    row.append(el('span', {className: 'chip' + (a ? '' : ' bad'), textContent: a ? actionText(a) : 'invalid action'}));
+    if (s.result) row.append(el('span', {className: 'res' + (s.result.ok ? '' : ' bad'), textContent: s.result.ok ? 'ok' : 'failed: ' + s.result.error}));
+    if (s.llm_seconds) row.append(el('span', {className: 'sec-t', textContent: s.llm_seconds.toFixed(1) + ' s'}));
+    box.append(row);
+    if (s.change) box.append(el('p', {className: 'change', textContent: s.change}));
+    if (s.note) box.append(el('div', {className: 'note', textContent: s.note}));
     const d = el('details'); d.append(el('summary', {textContent: 'Observation'}), el('pre', {textContent: s.observation}));
     box.append(d);
     if (!a && s.raw) { const d2 = el('details'); d2.append(el('summary', {textContent: 'Raw model output'}), el('pre', {textContent: s.raw})); box.append(d2); }
-    m.append(box);
+    tl.append(box);
   });
+  det.append(tl);
+  det.append(el('h3', {className: 'sec', textContent: 'Outcome'}));
+  const fin = el('div', {className: 'final' + (r.success ? '' : ' bad')});
+  fin.append(el('b', {textContent: r.success ? 'Success' : 'Failed'}), el('span', {className: 'muted', textContent: 'outcome: ' + (ep.outcome || r.outcome)}));
+  if (!r.success && r.failure_class) fin.append(el('span', {className: 'badge', textContent: r.failure_class}));
+  if (ep.answer) fin.append(el('span', {textContent: 'Answer: ' + ep.answer}));
+  det.append(fin);
 }
 $('f-outcome').onchange = renderList; $('f-task').onchange = renderList;
+renderHeader();
 renderList();
 </script></body></html>
