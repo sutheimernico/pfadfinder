@@ -3,10 +3,42 @@
 **A browser agent that runs on a laptop CPU.** You give it a goal in plain language. It reads the
 page as a compact list of interactive elements, picks one action at a time and keeps going until
 the goal is met. The model is a local Ollama model (Qwen3.5-4B). It runs with no API key, no GPU
-and no cloud. Every number below comes from a reproducible offline eval with confidence intervals,
-ablations and a failure taxonomy.
+and no cloud. Every number below comes from a reproducible offline eval with confidence intervals
+and a failure taxonomy.
 
-<!-- RESULTS -->
+## Results (night of 2026-12-01, qwen3.5:4b on a laptop CPU, code `feat/v1`)
+
+| Suite | Episodes | Success [Wilson 95 %] | Median steps | s / episode | s / step |
+|---|---|---|---|---|---|
+| **MiniWoB++ `miniwob-core`** (24 tasks × seeds 0, 1) | 48 | **34 / 48 = 71 % [57–82 %]** | 2 | 56.7 | 16.7 |
+| **`kiosk`**, our multi-step shop (8 tasks, planner + verifier on) | 8 | **0 / 8 = 0 % [0–32 %]** | 7.5 | 259.7 | 27.3 |
+
+![Trace viewer: run header with success rate, Wilson CI and failure taxonomy; every episode step by step](docs/media/trace-viewer.png)
+
+**What the failures say.** MiniWoB failures (14): `invalid_action` 4, `env_fail` 3, `loop` 2,
+`premature_done` 2, `gave_up` 2, `max_steps` 1. 35 % of all actions were invalid. Most came from
+`click-link`, `navigate-tree` and `click-tab-2-easy`: their targets are `<span>`s whose click
+handlers are attached in JavaScript, so they match no interactive selector and **never appeared
+in the observation**. The model could only pick wrong ids. On kiosk, all 8 tasks failed. The
+model clicks a `<select>` instead of using the `select` action. The planner, without seeing the
+page, planned generic browsing ("open a search engine"). And the verifier accepted a `done`
+while its own reason admitted that a part was missing. The kiosk checker is not the problem:
+`tests/test_kiosk.py` solves all 8 tasks with scripted Playwright sequences.
+
+**Fixes from that analysis, not yet evaluated.** Branch `feat/clickable-detection`: detect
+JS-handler clickables by their pointer cursor (the target links and folders become visible), show
+the planner the start page, make the verifier check every part of the goal, and turn a click on a
+`<select>` into a loud error that lists the options. They are unit-tested, but they get no
+results claim until a run on fresh seeds compares them against the frozen v1 numbers.
+
+**Incomplete.** The night's remaining runs (ablation without change observation, held-out v1 vs
+v1.1 on seed 2, Qwen3.5-9B) were cut at 04:02, when the host ran out of memory because an
+unrelated job started. The ablation got 5/24 episodes. No claim is derived from them.
+
+**Not a 1:1 comparison:** a published Qwen3.5-4B score on MiniWoB (61.1 %, arXiv 2604.07776) uses
+BrowserGym's GenericAgent with a 65k-token budget on the full task set. We run a 24-task,
+text-only subset. Don't read 71 % as "beats the paper".
+
 
 ## Quickstart
 ```bash
@@ -53,8 +85,9 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
   **Excluded on purpose:** canvas, drag, colour and shape perception, and time-pressure tasks.
   They need vision or speed, which this text agent doesn't have.
 - **`kiosk`:** our own multi-page shop (search, pagination, product variants, cart edits, a
-  validated checkout) with 8 frozen tasks. Each task checks the end state *and* an append-only
-  event log in `localStorage`, so shortcuts don't pass. Every episode gets a fresh browser context.
+  validated checkout) with 8 frozen tasks. Checks read the end state in `localStorage`, plus an
+  append-only event log where order matters (`tote-qty-edit`, `remove-jacket`). Every episode
+  gets a fresh browser context.
 - **Hygiene:** prompts were developed on dev seeds ≥ 100; reported numbers use seeds 0–1. The kiosk
   tasks were frozen and committed before the first real run. A `code_version` hash over prompts,
   tasks and LLM options keys every result row, and resume never mixes versions. Infrastructure
@@ -62,11 +95,15 @@ goal ─► [planner: 2-5 subgoals]* ─► loop ≤ max_steps
 - **Metrics:** success rate with a Wilson 95 % CI, median steps, seconds per episode, uncached
   prompt tokens, invalid-action rate, truncated model outputs, and a rule-based failure taxonomy
   (`env_fail`, `premature_done`, `invalid_action`, `loop`, `max_steps`, `gave_up`, plus infra
-  classes). Ablation deltas come with a Newcombe 95 % CI.
+  classes). When a run has several configs, the report adds deltas with a Newcombe 95 % CI.
+  This night produced no completed ablation.
 - **Trace viewer:** `trace.html` is one self-contained file. It shows every episode step by step:
   observation, thought, action, result, change, verifier verdict.
 
 ## Honest limits
+- Planner and verifier on kiosk are a design choice. No measurement shows they help: the kiosk run
+  had both on and scored 0/8.
+- 35 % of MiniWoB actions were invalid (see Results, mostly unobservable targets).
 - n is small (24 tasks × 2 seeds). The CIs say how small, and they describe *these* tasks, not
   browsing in general.
 - The anchor of 61–63 % for Qwen3.5-4B/9B on MiniWoB (arXiv 2604.07776) used BrowserGym's
